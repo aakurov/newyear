@@ -3,6 +3,7 @@ import { CHARACTERS, ROUNDS } from "../../shared/roster";
 import type { PlayerState } from "../../shared/types";
 import { socket, useGameState } from "../lib/socket";
 import { sfxFail, sfxPop, sfxSuccess, sfxTick } from "../lib/sfx";
+import CartoonStage from "../components/CartoonStage";
 import {
   Play,
   Pause,
@@ -352,59 +353,60 @@ export default function HostScreen() {
         <div
           style={{
             flex: 1,
-            backgroundImage: "linear-gradient(180deg, rgba(20,25,35,0.18), rgba(20,25,35,0.35)), url('/assets/bg_lobby.jpg')",
-            backgroundSize: "cover",
-            backgroundPosition: "center",
+            position: "relative",
             display: "flex",
             flexDirection: "column",
             justifyContent: "space-between",
-            padding: "28px 40px 26px"
+            padding: "24px 36px 22px"
           }}
         >
+          {/* Live 60fps 2D Cartoon Stage (drifting clouds, castle, bridge, floating papers & stamps, Mulyazh popping from bushes, Nikita waving!) */}
+          <CartoonStage showLobbyActors={true} />
+
           {/* Top Title Banner */}
-          <div style={{ display: "flex", justifyContent: "center" }}>
+          <div style={{ display: "flex", justifyContent: "center", position: "relative", zIndex: 10 }}>
             <div
               className="comic-card anim-pop"
               style={{
                 background: "linear-gradient(180deg, #FCD34D 0%, #F59E0B 100%)",
-                padding: "12px 44px",
+                padding: "10px 44px",
                 textAlign: "center"
               }}
             >
-              <h1 style={{ margin: 0, fontSize: "clamp(28px, 3.6vw, 48px)", fontWeight: 900, letterSpacing: "0.02em" }}>
+              <h1 style={{ margin: 0, fontSize: "clamp(26px, 3.4vw, 46px)", fontWeight: 900, letterSpacing: "0.02em" }}>
                 ОХОТА ЗА АКТАМИ ФГИС ТП
               </h1>
-              <div style={{ fontSize: 16, fontWeight: 800, opacity: 0.88 }}>
+              <div style={{ fontSize: 15, fontWeight: 800, opacity: 0.9 }}>
                 Корпоративный IT-квест • Выбери себя на телефоне!
               </div>
             </div>
           </div>
 
           {/* Center: QR card on the right */}
-          <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", paddingRight: 12 }}>
+          <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", paddingRight: 12, position: "relative", zIndex: 10 }}>
             <div
               className="comic-card anim-pop"
               style={{
                 width: 310,
-                padding: 20,
+                padding: 18,
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
-                gap: 10,
+                gap: 8,
                 textAlign: "center"
               }}
             >
-              <div style={{ fontSize: 22, fontWeight: 900, lineHeight: 1.15 }}>ПОДКЛЮЧАЙСЯ С ТЕЛЕФОНА!</div>
+              <div style={{ fontSize: 21, fontWeight: 900, lineHeight: 1.15 }}>ПОДКЛЮЧАЙСЯ С ТЕЛЕФОНА!</div>
               {qrDataUrl ? (
                 <img
                   src={qrDataUrl}
                   alt="QR для входа"
-                  style={{ width: 220, height: 220, borderRadius: 12, border: "3px solid #1E2430" }}
+                  style={{ width: 210, height: 210, borderRadius: 12, border: "3px solid #1E2430" }}
                 />
               ) : (
-                <div style={{ width: 220, height: 220, display: "grid", placeItems: "center" }}>Генерация QR...</div>
+                <div style={{ width: 210, height: 210, display: "grid", placeItems: "center" }}>Генерация QR...</div>
               )}
-              <div style={{ fontSize: 13, fontWeight: 800, color: "#475569", wordBreak: "break-all" }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: "#475569", wordBreak: "break-all" }}>
                 {state.joinUrl}
               </div>
               <button
@@ -418,12 +420,12 @@ export default function HostScreen() {
                   width: "100%",
                   background: state.players.length >= 2 ? "#22C55E" : "#CBD5E1",
                   color: state.players.length >= 2 ? "#fff" : "#475569",
-                  padding: "12px 16px",
-                  fontSize: 20,
-                  marginTop: 4
+                  padding: "11px 16px",
+                  fontSize: 19,
+                  marginTop: 2
                 }}
               >
-                <Play size={22} /> В ПРОД! ({state.players.length}/8)
+                <Play size={20} /> В ПРОД! ({state.players.length}/8)
               </button>
             </div>
           </div>
@@ -432,13 +434,15 @@ export default function HostScreen() {
           <div
             className="comic-card"
             style={{
-              padding: "14px 24px",
+              position: "relative",
+              zIndex: 10,
+              padding: "12px 22px",
               display: "flex",
               justifyContent: "space-around",
               alignItems: "center",
               flexWrap: "wrap",
-              gap: 12,
-              background: "rgba(255, 251, 242, 0.94)"
+              gap: 10,
+              background: "rgba(255, 251, 242, 0.95)"
             }}
           >
             {CHARACTERS.map((c) => {
@@ -811,11 +815,40 @@ export default function HostScreen() {
             gap: 24
           }}
         >
-          <div className="comic-card anim-pop" style={{ maxWidth: 920, width: "100%", padding: 36, textAlign: "center" }}>
-            <div style={{ fontSize: 64, marginBottom: 8 }}>
-              {state.lastOutcome.type === "success" ? "🎉" : state.lastOutcome.type === "betrayal" ? "😈" : "💀"}
-            </div>
-            <h2 style={{ margin: 0, fontSize: 42, fontWeight: 900 }}>{state.lastOutcome.headline}</h2>
+          <div className="comic-card anim-pop" style={{ maxWidth: 940, width: "100%", padding: 32, textAlign: "center", position: "relative", overflow: "hidden" }}>
+            {state.lastOutcome.eliminatedPlayerId ? (
+              <div style={{ position: "relative", height: 150, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 8 }}>
+                {/* Spinning Vortex of Calls & Stamps */}
+                <svg className="anim-vortex" viewBox="0 0 180 180" style={{ width: 150, height: 150, position: "absolute" }}>
+                  <circle cx="90" cy="90" r="78" fill="#E0F2FE" stroke="#1E2430" strokeWidth="5" strokeDasharray="18 12" />
+                  <circle cx="90" cy="90" r="54" fill="#BAE6FD" stroke="#2563EB" strokeWidth="5" strokeDasharray="14 10" />
+                  <circle cx="90" cy="90" r="28" fill="#1E293B" stroke="#1E2430" strokeWidth="4" />
+                </svg>
+                {(() => {
+                  const elim = state.players.find((p) => p.playerId === state.lastOutcome?.eliminatedPlayerId);
+                  if (!elim) return null;
+                  return (
+                    <div className="anim-sucked" style={{ position: "relative", zIndex: 2 }}>
+                      <img
+                        src={elim.photoUrl}
+                        alt={elim.shortName}
+                        style={{
+                          width: 92,
+                          height: 92,
+                          borderRadius: "50%",
+                          objectFit: "cover",
+                          border: "4px solid #DC2626",
+                          boxShadow: "0 6px 0 #1E2430"
+                        }}
+                      />
+                    </div>
+                  );
+                })()}
+              </div>
+            ) : (
+              <div style={{ fontSize: 64, marginBottom: 8 }}>🎉</div>
+            )}
+            <h2 style={{ margin: 0, fontSize: 40, fontWeight: 900 }}>{state.lastOutcome.headline}</h2>
             <p style={{ fontSize: 24, fontWeight: 800, color: "#334155", margin: "16px 0 24px" }}>
               {state.lastOutcome.description}
             </p>
@@ -843,15 +876,17 @@ export default function HostScreen() {
         <div
           style={{
             flex: 1,
-            background: "linear-gradient(180deg, #FEF08A 0%, #FDE68A 40%, #86EFAC 100%)",
+            position: "relative",
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
             justifyContent: "space-between",
-            padding: "28px 40px"
+            padding: "24px 36px"
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 24, width: "100%", maxWidth: 1160 }}>
+          <CartoonStage showLobbyActors={false} showConfetti={true} />
+
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 24, width: "100%", maxWidth: 1160, position: "relative", zIndex: 10 }}>
             <img
               src="/assets/anim/nikita_victory.webp"
               alt="Никита победил"
@@ -869,7 +904,7 @@ export default function HostScreen() {
           </div>
 
           {/* Survivors (Prize Winners!) */}
-          <div className="comic-card anim-pop" style={{ padding: "20px 32px", width: "100%", maxWidth: 1080, textAlign: "center" }}>
+          <div className="comic-card anim-pop" style={{ padding: "20px 32px", width: "100%", maxWidth: 1080, textAlign: "center", position: "relative", zIndex: 10 }}>
             <div style={{ fontSize: 24, fontWeight: 900, color: "#B45309", marginBottom: 14, display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
               <Trophy size={28} /> ВЫЖИВШИЕ ГЕРОИ (ПОЛУЧАЮТ ПРИЗ!):
             </div>
@@ -887,7 +922,7 @@ export default function HostScreen() {
           </div>
 
           {/* Funny IT Awards */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: 16, width: "100%", maxWidth: 1080 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: 16, width: "100%", maxWidth: 1080, position: "relative", zIndex: 10 }}>
             {state.finale.awards.map((a) => (
               <div key={a.title} className="comic-card anim-pop" style={{ padding: 14, display: "flex", alignItems: "center", gap: 12 }}>
                 <img
@@ -909,7 +944,7 @@ export default function HostScreen() {
           <button
             className="comic-btn"
             onClick={() => socket.emit("host:restart", { keepPlayers: true })}
-            style={{ background: "#22C55E", color: "#fff", padding: "14px 36px", fontSize: 22 }}
+            style={{ background: "#22C55E", color: "#fff", padding: "14px 36px", fontSize: 22, position: "relative", zIndex: 10 }}
           >
             <RotateCcw size={22} /> СЫГРАТЬ РЕВАНШ!
           </button>

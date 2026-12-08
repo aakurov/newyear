@@ -141,6 +141,95 @@ button {
   }
 }
 
+@keyframes cloudDriftSlow {
+  0% {
+    transform: translateX(-14%);
+  }
+  100% {
+    transform: translateX(114%);
+  }
+}
+
+@keyframes bushPeek {
+  0%,
+  18% {
+    transform: translate(-18px, 58px) rotate(-8deg) scale(0.94);
+  }
+  32%,
+  66% {
+    transform: translate(12px, -16px) rotate(4deg) scale(1.02);
+  }
+  80%,
+  100% {
+    transform: translate(-18px, 58px) rotate(-8deg) scale(0.94);
+  }
+}
+
+@keyframes paperFloat {
+  0% {
+    transform: translate(0, 0) rotate(-12deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.95;
+  }
+  85% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(140px, 65px) rotate(24deg);
+    opacity: 0;
+  }
+}
+
+@keyframes stampFloat {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-10deg);
+  }
+  50% {
+    transform: translateY(-14px) rotate(12deg);
+  }
+}
+
+@keyframes vortexSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes suckedIntoVortex {
+  0% {
+    transform: translate(0, 0) rotate(0deg) scale(1);
+    opacity: 1;
+  }
+  30% {
+    transform: translate(0, -18px) rotate(-16deg) scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(0, 60px) rotate(720deg) scale(0.18);
+    opacity: 0;
+  }
+}
+
+@keyframes confettiFall {
+  0% {
+    transform: translateY(-10vh) rotate(0deg);
+    opacity: 1;
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(108vh) rotate(540deg);
+    opacity: 0;
+  }
+}
+
 .anim-pop {
   animation: popIn 260ms var(--ease-out) both;
 }
@@ -161,12 +250,65 @@ button {
   animation: pulseUrgent 650ms var(--ease-in-out) infinite;
 }
 
+.anim-cloud-1 {
+  animation: cloudDriftSlow 38s linear infinite;
+}
+
+.anim-cloud-2 {
+  animation: cloudDriftSlow 52s linear infinite;
+  animation-delay: -22s;
+}
+
+.anim-cloud-3 {
+  animation: cloudDriftSlow 44s linear infinite;
+  animation-delay: -11s;
+}
+
+.anim-bush-peek {
+  animation: bushPeek 4.6s var(--ease-in-out) infinite;
+}
+
+.anim-paper-1 {
+  animation: paperFloat 7s linear infinite;
+}
+
+.anim-paper-2 {
+  animation: paperFloat 9s linear infinite;
+  animation-delay: -3.5s;
+}
+
+.anim-stamp {
+  animation: stampFloat 3.1s var(--ease-in-out) infinite;
+}
+
+.anim-vortex {
+  animation: vortexSpin 2.8s linear infinite;
+}
+
+.anim-sucked {
+  animation: suckedIntoVortex 2.2s var(--ease-in-out) 0.4s forwards;
+}
+
+.anim-confetti {
+  animation: confettiFall linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .anim-pop,
   .anim-bob,
   .anim-shout,
   .anim-jitter,
-  .anim-urgent {
+  .anim-urgent,
+  .anim-cloud-1,
+  .anim-cloud-2,
+  .anim-cloud-3,
+  .anim-bush-peek,
+  .anim-paper-1,
+  .anim-paper-2,
+  .anim-stamp,
+  .anim-vortex,
+  .anim-sucked,
+  .anim-confetti {
     animation: none !important;
   }
   .comic-btn {
