@@ -1,0 +1,113 @@
+[
+  {
+    "cmd": "file.import",
+    "params": {
+      "path": "C:\\Users\\\u0410\u043d\u0434\u0440\u0435\u0439\\Downloads\\\u041a\u043e\u0440\u043f\u043e\u0440\u0430\u0442\u0438\u0432\\assets-src\\sprites\\nikita_idle.png",
+      "cx": 160.0,
+      "cy": 270.0,
+      "layer": "active"
+    }
+  },
+  {
+    "cmd": "timeline.insert_frame",
+    "params": {
+      "frame": 0,
+      "count": 23,
+      "advance": false
+    }
+  },
+  {
+    "cmd": "timeline.insert_keyframe",
+    "params": {
+      "frame": 11,
+      "advance": false
+    }
+  },
+  {
+    "cmd": "timeline.goto",
+    "params": {
+      "frame": 11
+    }
+  },
+  {
+    "cmd": "edit.select_all",
+    "params": {}
+  },
+  {
+    "cmd": "modify.transform",
+    "params": {
+      "a": 1.02924,
+      "b": 0.03954,
+      "c": -0.03724,
+      "d": 0.96929,
+      "e": 0.0,
+      "f": 0.0,
+      "origin": "center"
+    }
+  },
+  {
+    "cmd": "modify.transform",
+    "params": {
+      "a": 1.0,
+      "b": 0.0,
+      "c": 0.0,
+      "d": 1.0,
+      "e": 0,
+      "f": 6
+    }
+  },
+  {
+    "cmd": "timeline.insert_keyframe",
+    "params": {
+      "frame": 23,
+      "advance": false
+    }
+  },
+  {
+    "cmd": "timeline.goto",
+    "params": {
+      "frame": 23
+    }
+  },
+  {
+    "cmd": "edit.select_all",
+    "params": {}
+  },
+  {
+    "cmd": "modify.transform",
+    "params": {
+      "a": 0.97016,
+      "b": -0.03727,
+      "c": 0.03958,
+      "d": 1.03017,
+      "e": 0.0,
+      "f": 0.0,
+      "origin": "center"
+    }
+  },
+  {
+    "cmd": "modify.transform",
+    "params": {
+      "a": 1.0,
+      "b": 0.0,
+      "c": 0.0,
+      "d": 1.0,
+      "e": 0,
+      "f": -6
+    }
+  },
+  {
+    "cmd": "timeline.create_tween",
+    "params": {
+      "frame": 0,
+      "easing": "QuadInOut"
+    }
+  },
+  {
+    "cmd": "timeline.create_tween",
+    "params": {
+      "frame": 11,
+      "easing": "QuadInOut"
+    }
+  }
+]

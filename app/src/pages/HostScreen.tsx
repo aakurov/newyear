@@ -485,24 +485,28 @@ export default function HostScreen() {
             {state.introStep === 2 && "ЗАЛ, ВАШ ВЫХОД!"}
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 40, maxWidth: 1100 }}>
-            <div className="comic-card anim-bob" style={{ padding: 14, width: 320, textAlign: "center" }}>
+          <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "center", gap: 60, maxWidth: 1100, height: 340 }}>
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
               <img
-                src="/assets/sheet_nikita.jpg"
+                src={state.introStep === 0 ? "/assets/anim/nikita_idle.webp" : "/assets/anim/nikita_panic.webp"}
                 alt="Никита"
-                style={{ width: "100%", height: 220, objectFit: "cover", borderRadius: 14, border: "3px solid #1E2430" }}
+                style={{ height: 300, width: "auto", objectFit: "contain", filter: "drop-shadow(0 10px 0 rgba(30,36,48,0.22))" }}
               />
-              <div style={{ marginTop: 8, fontWeight: 900, fontSize: 22 }}>НИКИТА ({`{ГОСТ ОН}`})</div>
+              <div className="comic-card" style={{ padding: "4px 18px", fontWeight: 900, fontSize: 18, marginTop: -8 }}>
+                НИКИТА ({`{ГОСТ ОН}`})
+              </div>
             </div>
 
             {state.introStep >= 1 && (
-              <div className="comic-card anim-pop" style={{ padding: 14, width: 340, textAlign: "center", background: "#F3E8FF" }}>
+              <div className="anim-pop" style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
                 <img
-                  src="/assets/sheet_mulyazh.jpg"
+                  src="/assets/anim/mulyazh_steal.webp"
                   alt="Мистер Муляж"
-                  style={{ width: "100%", height: 220, objectFit: "cover", borderRadius: 14, border: "3px solid #1E2430" }}
+                  style={{ height: 310, width: "auto", objectFit: "contain", filter: "drop-shadow(0 10px 0 rgba(30,36,48,0.22))" }}
                 />
-                <div style={{ marginTop: 8, fontWeight: 900, fontSize: 22, color: "#6D28D9" }}>МИСТЕР МУЛЯЖ («НЕ ПО ГОСТУ!»)</div>
+                <div className="comic-card" style={{ padding: "4px 18px", fontWeight: 900, fontSize: 18, background: "#F3E8FF", color: "#6D28D9", marginTop: -8 }}>
+                  МИСТЕР МУЛЯЖ («НЕ ПО ГОСТУ!»)
+                </div>
               </div>
             )}
           </div>
@@ -670,8 +674,15 @@ export default function HostScreen() {
                 gap: 14
               }}
             >
-              <div style={{ fontSize: 16, fontWeight: 900, color: "#7C3AED" }}>
-                😈 Мистер Муляж: «{state.roundMeta.mulyazhTaunt}»
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 14 }}>
+                <img
+                  src="/assets/anim/mulyazh_steal.webp"
+                  alt="Мистер Муляж"
+                  style={{ height: 112, width: "auto", objectFit: "contain" }}
+                />
+                <div style={{ fontSize: 16, fontWeight: 900, color: "#7C3AED", textAlign: "left" }}>
+                  😈 Мистер Муляж: «{state.roundMeta.mulyazhTaunt}»
+                </div>
               </div>
 
               {state.currentRound === 1 && (
@@ -840,9 +851,21 @@ export default function HostScreen() {
             padding: "28px 40px"
           }}
         >
-          <div className="comic-card anim-pop" style={{ padding: "14px 40px", background: "#FFFBF2", textAlign: "center", maxWidth: 1020 }}>
-            <div style={{ fontSize: 38, fontWeight: 900, color: "#15803D" }}>🏆 {state.finale.headline}</div>
-            <div style={{ fontSize: 20, fontWeight: 800, color: "#334155", marginTop: 4 }}>{state.finale.description}</div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 24, width: "100%", maxWidth: 1160 }}>
+            <img
+              src="/assets/anim/nikita_victory.webp"
+              alt="Никита победил"
+              style={{ height: 175, width: "auto", objectFit: "contain", filter: "drop-shadow(0 8px 0 rgba(30,36,48,0.18))" }}
+            />
+            <div className="comic-card anim-pop" style={{ padding: "14px 32px", background: "#FFFBF2", textAlign: "center", flex: 1 }}>
+              <div style={{ fontSize: 34, fontWeight: 900, color: "#15803D" }}>🏆 {state.finale.headline}</div>
+              <div style={{ fontSize: 19, fontWeight: 800, color: "#334155", marginTop: 4 }}>{state.finale.description}</div>
+            </div>
+            <img
+              src="/assets/anim/mulyazh_caught.webp"
+              alt="Муляж попался"
+              style={{ height: 175, width: "auto", objectFit: "contain", filter: "drop-shadow(0 8px 0 rgba(30,36,48,0.18))" }}
+            />
           </div>
 
           {/* Survivors (Prize Winners!) */}

@@ -1,0 +1,160 @@
+[
+  {
+    "cmd": "file.import",
+    "params": {
+      "path": "C:\\Users\\\u0410\u043d\u0434\u0440\u0435\u0439\\Downloads\\\u041a\u043e\u0440\u043f\u043e\u0440\u0430\u0442\u0438\u0432\\assets-src\\sprites\\nikita_victory.png",
+      "cx": 180.0,
+      "cy": 280.8,
+      "layer": "active"
+    }
+  },
+  {
+    "cmd": "timeline.insert_frame",
+    "params": {
+      "frame": 0,
+      "count": 19,
+      "advance": false
+    }
+  },
+  {
+    "cmd": "timeline.insert_keyframe",
+    "params": {
+      "frame": 5,
+      "advance": false
+    }
+  },
+  {
+    "cmd": "timeline.goto",
+    "params": {
+      "frame": 5
+    }
+  },
+  {
+    "cmd": "edit.select_all",
+    "params": {}
+  },
+  {
+    "cmd": "modify.transform",
+    "params": {
+      "a": 1.06,
+      "b": 0.0,
+      "c": -0.0,
+      "d": 0.93,
+      "e": 0.0,
+      "f": 0.0,
+      "origin": "center"
+    }
+  },
+  {
+    "cmd": "modify.transform",
+    "params": {
+      "a": 1.0,
+      "b": 0.0,
+      "c": 0.0,
+      "d": 1.0,
+      "e": 0,
+      "f": 10
+    }
+  },
+  {
+    "cmd": "timeline.insert_keyframe",
+    "params": {
+      "frame": 11,
+      "advance": false
+    }
+  },
+  {
+    "cmd": "timeline.goto",
+    "params": {
+      "frame": 11
+    }
+  },
+  {
+    "cmd": "edit.select_all",
+    "params": {}
+  },
+  {
+    "cmd": "modify.transform",
+    "params": {
+      "a": 0.88514,
+      "b": 0.05414,
+      "c": -0.0709,
+      "d": 1.15912,
+      "e": 0.0,
+      "f": 0.0,
+      "origin": "center"
+    }
+  },
+  {
+    "cmd": "modify.transform",
+    "params": {
+      "a": 1.0,
+      "b": 0.0,
+      "c": 0.0,
+      "d": 1.0,
+      "e": 0,
+      "f": -34
+    }
+  },
+  {
+    "cmd": "timeline.insert_keyframe",
+    "params": {
+      "frame": 19,
+      "advance": false
+    }
+  },
+  {
+    "cmd": "timeline.goto",
+    "params": {
+      "frame": 19
+    }
+  },
+  {
+    "cmd": "edit.select_all",
+    "params": {}
+  },
+  {
+    "cmd": "modify.transform",
+    "params": {
+      "a": 1.06185,
+      "b": -0.06495,
+      "c": 0.05653,
+      "d": 0.9242,
+      "e": 0.0,
+      "f": 0.0,
+      "origin": "center"
+    }
+  },
+  {
+    "cmd": "modify.transform",
+    "params": {
+      "a": 1.0,
+      "b": 0.0,
+      "c": 0.0,
+      "d": 1.0,
+      "e": 0,
+      "f": 24
+    }
+  },
+  {
+    "cmd": "timeline.create_tween",
+    "params": {
+      "frame": 0,
+      "easing": "QuadInOut"
+    }
+  },
+  {
+    "cmd": "timeline.create_tween",
+    "params": {
+      "frame": 5,
+      "easing": "QuadInOut"
+    }
+  },
+  {
+    "cmd": "timeline.create_tween",
+    "params": {
+      "frame": 11,
+      "easing": "QuadInOut"
+    }
+  }
+]
