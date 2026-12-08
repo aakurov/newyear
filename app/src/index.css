@@ -1,0 +1,175 @@
+:root {
+  --ink: #1e2430;
+  --cream: #fffbf2;
+  --amber: #f59e0b;
+  --amber-dark: #d97706;
+  --emerald: #16a34a;
+  --coral: #ea580c;
+  --danger: #dc2626;
+  --royal: #2563eb;
+  --purple: #7c3aed;
+
+  /* Emil Kowalski animate skill tokens */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100dvh;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, sans-serif;
+  color: var(--ink);
+  background: #141923;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+button {
+  touch-action: manipulation;
+}
+
+/* Cartoon 2D v3 Card & Button styling */
+.comic-card {
+  background: var(--cream);
+  border: 3.5px solid var(--ink);
+  border-radius: 22px;
+  box-shadow: 0 6px 0 var(--ink);
+}
+
+.comic-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: inherit;
+  font-weight: 900;
+  border: 3.5px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 0 5px 0 var(--ink);
+  cursor: pointer;
+  user-select: none;
+  transition: transform 120ms var(--ease-out), box-shadow 120ms var(--ease-out), filter 120ms ease;
+}
+
+.comic-btn:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+.comic-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) {
+  .comic-btn:hover:not(:disabled) {
+    filter: brightness(1.05);
+  }
+}
+
+/* Motion keyframes — transform & opacity only, never scale(0) */
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.93);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes floatUp {
+  0% {
+    opacity: 0;
+    transform: translateY(24px) scale(0.94);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  85% {
+    opacity: 1;
+    transform: translateY(-55px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-85px) scale(0.96);
+  }
+}
+
+@keyframes gentleBob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes jitterBtn {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  25% {
+    transform: translate(-2px, 1px) rotate(-1.5deg);
+  }
+  75% {
+    transform: translate(2px, -1px) rotate(1.5deg);
+  }
+}
+
+@keyframes pulseUrgent {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+.anim-pop {
+  animation: popIn 260ms var(--ease-out) both;
+}
+
+.anim-bob {
+  animation: gentleBob 2.4s var(--ease-in-out) infinite;
+}
+
+.anim-shout {
+  animation: floatUp 4.2s var(--ease-out) forwards;
+}
+
+.anim-jitter {
+  animation: jitterBtn 220ms linear infinite;
+}
+
+.anim-urgent {
+  animation: pulseUrgent 650ms var(--ease-in-out) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-pop,
+  .anim-bob,
+  .anim-shout,
+  .anim-jitter,
+  .anim-urgent {
+    animation: none !important;
+  }
+  .comic-btn {
+    transition: none !important;
+  }
+}

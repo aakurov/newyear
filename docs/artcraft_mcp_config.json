@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "figcraft": {
+      "command": "C:\\Program Files\\ArtCraft\\FigCraft\\figcraft-cli.exe",
+      "args": ["mcp"]
+    },
+    "anicraft": {
+      "command": "C:\\Program Files\\ArtCraft\\AniCraft\\anicraft-cli.exe",
+      "args": ["mcp"]
+    }
+  }
+}

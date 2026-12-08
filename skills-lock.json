@@ -1,0 +1,29 @@
+{
+  "skills": {
+    "anicraft": {
+      "commit": "5f58309f7d091ad845b0426197c0ea4ecc767c58",
+      "computedHash": "212657fb7edfca3c376c939f9b3bbc287c10ce73bf0f6ab278c2b8777fe82386",
+      "installMode": "copy",
+      "skillPath": "anicraft/SKILL.md",
+      "source": "midasmatterhorn/artcraft-skills",
+      "sourceType": "github"
+    },
+    "animate": {
+      "commit": "f2a50de0df80919bea4a498af1c7d2b38bce5ebf",
+      "computedHash": "c622e29fa956aea703dc4e2b8726d9a017d438beb284a60bc3fdb2540c602102",
+      "installMode": "copy",
+      "skillPath": "skills/animate/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "figcraft": {
+      "commit": "5f58309f7d091ad845b0426197c0ea4ecc767c58",
+      "computedHash": "fd041fb246ef7cb3d470cea179f7bf23d65cdf6d2886e2073a8cb4463a30b18d",
+      "installMode": "copy",
+      "skillPath": "figcraft/SKILL.md",
+      "source": "midasmatterhorn/artcraft-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
