@@ -354,14 +354,15 @@ export default function HostScreen() {
           style={{
             flex: 1,
             position: "relative",
+            backgroundImage: "linear-gradient(180deg, rgba(20,25,35,0.12), rgba(20,25,35,0.28)), url('/assets/bg_lobby.jpg')",
+            backgroundSize: "cover",
+            backgroundPosition: "center",
             display: "flex",
             flexDirection: "column",
             justifyContent: "space-between",
             padding: "24px 36px 22px"
           }}
         >
-          {/* Live 60fps 2D Cartoon Stage (drifting clouds, castle, bridge, floating papers & stamps, Mulyazh popping from bushes, Nikita waving!) */}
-          <CartoonStage showLobbyActors={true} />
 
           {/* Top Title Banner */}
           <div style={{ display: "flex", justifyContent: "center", position: "relative", zIndex: 10 }}>
@@ -877,6 +878,9 @@ export default function HostScreen() {
           style={{
             flex: 1,
             position: "relative",
+            backgroundImage: "linear-gradient(180deg, rgba(254,240,138,0.82), rgba(134,239,172,0.88)), url('/assets/bg_lobby.jpg')",
+            backgroundSize: "cover",
+            backgroundPosition: "center",
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
