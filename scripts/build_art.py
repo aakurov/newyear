@@ -1,18 +1,28 @@
 """Art pipeline for «Охота за актами ФГИС ТП».
 
-Turns approved v3 character sheets (concepts/characters/*.jpg) into game-ready assets:
-  1. slice        sheet -> transparent full-body sprites  (assets-src/sprites -> app/public/assets/sprites)
-  2. portraits    idle sprite -> small round face crop    (app/public/assets/portraits, < 25 KB)
-  3. backgrounds  curated gen_raw/final art -> optimized JPEG/PNG backgrounds + phone wallpaper
-  4. manifest     scan app/public/assets and write app/shared/artManifest.ts (so clients never 404)
+The characters come from the approved 684 px cut-outs in assets-src/figcraft/art-v3/
+(sheet «09 Персонажи (полный комплект)» of the FigCraft mockup): transparent RGBA WebP,
+every figure inside a 12 px transparent margin, no white box and no crop leftovers.
+
+  1. characters   art-v3 poses -> feet-aligned masters (assets-src/sprites/*.png, native 660 px)
+                  + static WebP twins for the TV (app/public/assets/sprites/*.webp)
+  2. story        the snatch of the acts (art/scene-acts-snatch.webp), Nikita holding the acts
+                  (sprites/nikita_holds.webp) and Nikita with the returned acts (sprites/nikita_finale.webp)
+  3. phone        masters -> figures for the phone screens (app/public/assets/sprites/phone, < 45 KB)
+  4. portraits    idle masters -> 352x352 round portraits (app/public/assets/portraits)
+  5. backgrounds  first-version JPEG scenes (kept only as a fallback of the FigCraft backgrounds)
+  6. manifest     scan app/public/assets and write app/shared/artManifest.ts (so clients never 404)
 
 Usage (always isolated, from the repo root):
-  python -I scripts/build_art.py slice [sheet-name-part]
+  python -I scripts/build_art.py characters
+  python -I scripts/build_art.py phone
   python -I scripts/build_art.py portraits
-  python -I scripts/build_art.py backgrounds
   python -I scripts/build_art.py manifest
   python -I scripts/build_art.py all
+
+Loops are rendered from the masters by scripts/build_anims.py.
 """
+import io
 import json
 import sys
 from collections import deque
@@ -25,68 +35,34 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from anim_clean import clean_frame  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-SHEET_DIR = ROOT / "concepts" / "characters"
+ART_V3 = ROOT / "assets-src" / "figcraft" / "art-v3"
 SPRITE_DIR = ROOT / "assets-src" / "sprites"
 PUB = ROOT / "app" / "public" / "assets"
 GEN_RAW = ROOT / "assets-src" / "gen_raw"
 
-# sheet file -> (sprite prefix, pose names left-to-right, crop top/bottom fractions of the sheet height).
-# The band starts just under the sheet edge so a raised prop (the folders of a victory pose) is never
-# clipped; the printed title inside the band is dropped by `cut_sheet`.
-SHEETS = {
-    "03_character_nikita": ("nikita", ["idle", "panic", "solve", "victory"], 0.045, 0.885),
-    "04_character_mulyazh": ("mulyazh", ["smug", "steal", "trap", "caught"], 0.045, 0.885),
-    "05_character_lesha": ("lesha", ["idle", "panic", "solve", "victory"], 0.045, 0.885),
-    "06_character_denis": ("denis", ["idle", "panic", "solve", "victory"], 0.045, 0.885),
-    "07_character_dima": ("dima", ["idle", "panic", "solve", "victory"], 0.045, 0.885),
-    "08_character_irina": ("irina", ["idle", "panic", "solve", "victory"], 0.045, 0.885),
-    "09_character_andrey": ("andrey", ["idle", "panic", "solve", "victory"], 0.045, 0.885),
-    "10_character_tatyana": ("tatyana", ["idle", "panic", "solve", "victory"], 0.045, 0.885),
-    "11_character_maks": ("maks", ["idle", "panic", "solve", "victory"], 0.045, 0.885),
+EMPLOYEES = ("nikita", "lesha", "denis", "dima", "irina", "andrey", "tatyana", "maks")
+POSES = ("idle", "panic", "victory")
+# art-v3 file (without .webp) -> name in the game. «peek-right» is Mr. Mulyazh behind the left bush
+# reading the stolen folder (he looks to the right); «peek-left» hides behind the right bush.
+MULYAZH = {
+    "mulyazh-smug": "mulyazh_smug",
+    "mulyazh-caught": "mulyazh_caught",
+    "mulyazh-press": "mulyazh_press",
+    "mulyazh-docs": "mulyazh_docs",
+    "mulyazh-jump": "mulyazh_jump",
+    "peek-empty": "mulyazh_peek",
+    "peek-right": "mulyazh_peek_folder",
+    "peek-left": "mulyazh_peek_left",
 }
-# The printed title occupies this top strip of a sheet (fraction of its height); a letter is shorter
-# than this share of the height, a raised prop or a figure part is not.
-TITLE_STRIP = 0.125
-TITLE_LETTER_MAX_H = 0.09
-# The two approved v3 sheets live in concepts/ directly.
-SHEET_ALIASES = {
-    "03_character_nikita": ROOT / "concepts" / "03_character_nikita_v3.jpg",
-    "04_character_mulyazh": ROOT / "concepts" / "04_character_mulyazh_v3.jpg",
-}
-# Per-character portrait framing tweaks (fractions of the head box): (dx, dy, zoom)
-PORTRAIT_TWEAK = {"nikita": (0.0, 0.02, 1.0), "mulyazh": (0.0, 0.0, 1.0)}
-SPRITE_IDS = ["nikita", "mulyazh", "lesha", "denis", "dima", "irina", "andrey", "tatyana", "maks"]
+# Poses that scripts/build_anims.py turns into a live loop; the static twin is their fallback.
+LIVE_POSES = {f"{c}_{p}" for c in EMPLOYEES for p in POSES} | {"mulyazh_smug", "mulyazh_caught", "mulyazh_press", "mulyazh_docs"}
+# The jump carries a tuft of grass under the back foot in the source: he springs over the path in
+# the game, so only the figure itself is kept.
+MAIN_COMPONENT_ONLY = {"mulyazh_jump"}
 
-
-def sheet_path(key: str) -> Path:
-    """Only approved v3 sheets count: concepts/<key>_v3.(png|jpg). The flat vector sheets
-    in concepts/characters/<key>.png are the rejected primitive style and are ignored."""
-    if key in SHEET_ALIASES:
-        return SHEET_ALIASES[key]
-    for ext in (".png", ".jpg", ".jpeg"):
-        p = SHEET_DIR / f"{key}_v3{ext}"
-        if p.exists():
-            return p
-    return SHEET_DIR / f"{key}_v3.png"
-
-
-def paper_reference(arr: np.ndarray) -> np.ndarray:
-    corners = [arr[0:8, 0:8].reshape(-1, 3), arr[0:8, -8:].reshape(-1, 3), arr[-8:, 0:8].reshape(-1, 3), arr[-8:, -8:].reshape(-1, 3)]
-    return np.median(np.concatenate(corners), axis=0)
-
-
-def is_sheet_bg(rgb: np.ndarray, ref: np.ndarray, tol: int = 30) -> np.ndarray:
-    """True on paper, the faint grey guide lines and the soft ground shadow under the feet.
-
-    Everything drawn in the v3 style is enclosed by a thick dark outline, so only colours that
-    are reachable from the border are removed later; whites inside the figure stay intact.
-    """
-    diff = np.abs(rgb - ref).max(axis=2)
-    mx = rgb.max(axis=2)
-    mn = rgb.min(axis=2)
-    near_paper = diff <= tol
-    light_low_chroma = (mx >= 178) & ((mx - mn) <= 34)  # guide lines + warm grey shadow
-    return near_paper | light_low_chroma
+PORTRAIT_SIZE = 352
+PHONE_BUDGET_KB = 45
+STILL_BUDGET_KB = 150
 
 
 def components(mask: np.ndarray) -> tuple[np.ndarray, int]:
@@ -111,187 +87,204 @@ def components(mask: np.ndarray) -> tuple[np.ndarray, int]:
     return labels, cur
 
 
-def remove_paper(rgb: np.ndarray, ref: np.ndarray) -> np.ndarray:
-    """Alpha matte: paper reachable from the border -> 0, figure (incl. enclosed whites) -> 255."""
-    h, w = rgb.shape[:2]
-    bgc = is_sheet_bg(rgb, ref)
-    # Seal hairline JPEG gaps in outlines so the flood cannot leak into white shirts.
-    solid = ~bgc
-    dil = solid.copy()
-    dil[1:, :] |= solid[:-1, :]
-    dil[:-1, :] |= solid[1:, :]
-    dil[:, 1:] |= solid[:, :-1]
-    dil[:, :-1] |= solid[:, 1:]
-    reach = ~dil
-    alpha = np.full((h, w), 255, dtype=np.uint8)
-    dq = deque()
-    for x in range(w):
-        for y in (0, h - 1):
-            if reach[y, x] and alpha[y, x]:
-                alpha[y, x] = 0
-                dq.append((y, x))
-    for y in range(h):
-        for x in (0, w - 1):
-            if reach[y, x] and alpha[y, x]:
-                alpha[y, x] = 0
-                dq.append((y, x))
-    while dq:
-        y, x = dq.popleft()
-        for ny, nx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
-            if 0 <= ny < h and 0 <= nx < w and reach[ny, nx] and alpha[ny, nx]:
-                alpha[ny, nx] = 0
-                dq.append((ny, nx))
-    # Eat the 1px halo of paper colours left next to the outline (the seal above protected it).
-    outer = alpha == 0
-    grow = outer.copy()
-    grow[1:, :] |= outer[:-1, :]
-    grow[:-1, :] |= outer[1:, :]
-    grow[:, 1:] |= outer[:, :-1]
-    grow[:, :-1] |= outer[:, 1:]
-    halo = grow & (alpha == 255) & bgc
-    alpha[halo] = 0
-    return alpha
-
-
-def keep_figure(alpha: np.ndarray) -> np.ndarray:
-    """Drop specks and slivers of neighbouring poses: keep blobs >= 5% of the main figure."""
-    labels, n = components(alpha > 40)
-    if n <= 1:
-        return alpha
-    sizes = np.bincount(labels.ravel(), minlength=n + 1)
-    main = sizes[1:].max()
-    keep = np.zeros(n + 1, dtype=bool)
-    for i in range(1, n + 1):
-        keep[i] = sizes[i] >= max(400, main * 0.05)
-    return np.where(keep[labels], alpha, 0).astype(np.uint8)
-
-
-def cut_sheet(key: str) -> list[tuple[str, Image.Image]]:
-    prefix, poses, top_f, bot_f = SHEETS[key]
-    im = Image.open(sheet_path(key)).convert("RGB")
-    w, h = im.size
-    band = np.array(im.crop((0, int(h * top_f), w, int(h * bot_f))))
-    ref = paper_reference(band)
-    fig = ~is_sheet_bg(band, ref)
-    labels, n = components(fig)
-    # Drop the letters of the printed title: short isolated blobs that end inside the title strip.
-    # A prop held high (the folders of a victory pose) is much taller and survives.
-    title_bottom = int(h * TITLE_STRIP) - int(h * top_f)
-    for i in range(1, n + 1):
-        ys, _ = np.nonzero(labels == i)
-        if len(ys) >= 150 and ys.max() < title_bottom and (ys.max() - ys.min()) < h * TITLE_LETTER_MAX_H:
-            fig[labels == i] = False
-    labels, n = components(fig)
-    col_w = w / len(poses)
-    groups: list[list[int]] = [[] for _ in poses]
-    for i in range(1, n + 1):
-        ys, xs = np.nonzero(labels == i)
-        if len(ys) < 150:
-            continue
-        col = min(len(poses) - 1, int((xs.mean()) // col_w))
-        groups[col].append(i)
-
-    out: list[tuple[str, Image.Image]] = []
-    for col, pose in enumerate(poses):
-        if not groups[col]:
-            print(f"  !! no figure found for {prefix}_{pose}")
-            continue
-        sel = np.isin(labels, groups[col])
-        ys, xs = np.nonzero(sel)
-        x0, x1 = max(0, int(xs.min()) - 10), min(w, int(xs.max()) + 11)
-        y0, y1 = max(0, int(ys.min()) - 10), int(ys.max()) + 11
-        rgb = band[y0:y1, x0:x1].astype(int)
-        alpha = remove_paper(rgb, ref.astype(int))
-        alpha = keep_figure(alpha)
-        rgba = np.dstack([rgb.astype(np.uint8), alpha])
-        clean = Image.fromarray(rgba, "RGBA")
-        bbox = clean.getbbox()
-        if bbox:
-            clean = clean.crop(bbox)
-        clean.thumbnail((360, 460), Image.Resampling.LANCZOS)
-        # LANCZOS on RGBA leaves pure black under the fully transparent pixels; replace it with the
-        # artwork's own colour so scaled copies never grow a dark fringe (see anim_clean.clean_frame)
-        clean = clean_frame(clean)
-        out.append((f"{prefix}_{pose}", clean))
+def grow(mask: np.ndarray, times: int = 2) -> np.ndarray:
+    """Dilate a boolean mask by `times` pixels (4-neighbourhood)."""
+    out = mask.copy()
+    for _ in range(times):
+        d = out.copy()
+        d[1:, :] |= out[:-1, :]
+        d[:-1, :] |= out[1:, :]
+        d[:, 1:] |= out[:, :-1]
+        d[:, :-1] |= out[:, 1:]
+        out = d
     return out
 
 
-def cmd_slice(only: str | None = None) -> None:
+def cut_out(src: Path, main_only: bool = False) -> Image.Image:
+    """A master: the figure cropped to its own outline (feet on the bottom edge), specks dropped."""
+    im = Image.open(src).convert("RGBA")
+    arr = np.array(im)
+    alpha = arr[..., 3]
+    labels, n = components(alpha > 40)
+    if n > 1:
+        sizes = np.bincount(labels.ravel(), minlength=n + 1)
+        biggest = int(sizes[1:].max())
+        keep_ids = [i for i in range(1, n + 1) if sizes[i] >= biggest * 0.001 and (not main_only or sizes[i] == biggest)]
+        keep = grow(np.isin(labels, keep_ids), 2)
+        arr[..., 3] = np.where(keep, alpha, 0)
+    ys, xs = np.nonzero(arr[..., 3] > 8)
+    box = (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1)
+    return clean_frame(Image.fromarray(arr, "RGBA").crop(box))
+
+
+def save_webp(im: Image.Image, dst: Path, quality: int, budget_kb: int | None = None, floor: int = 40) -> int:
+    """Lossy WebP with a lossless alpha channel; quality steps down until the file fits the budget."""
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    q = quality
+    while True:
+        buf = io.BytesIO()
+        im.save(buf, "WEBP", quality=q, method=6)
+        if budget_kb is None or buf.tell() <= budget_kb * 1024 or q <= floor:
+            break
+        q -= 4
+    dst.write_bytes(buf.getvalue())
+    return q
+
+
+def prune(folder: Path, keep: set[str], ext: str) -> None:
+    """Delete files of poses that are not built any more (older pipelines left them behind)."""
+    if not folder.exists():
+        return
+    for f in folder.glob(f"*{ext}"):
+        if f.stem not in keep:
+            f.unlink()
+            print(f"  removed stale {f.relative_to(ROOT)}")
+
+
+def master(name: str) -> Path:
+    return SPRITE_DIR / f"{name}.png"
+
+
+def cmd_characters() -> None:
     SPRITE_DIR.mkdir(parents=True, exist_ok=True)
-    (PUB / "sprites").mkdir(parents=True, exist_ok=True)
-    for key in SHEETS:
-        if only and only not in key:
-            continue
-        src = sheet_path(key)
+    sources = {f"{c}-{p}": f"{c}_{p}" for c in EMPLOYEES for p in POSES} | dict(MULYAZH) | {"nikita-holds": "nikita_holds", "scene-nikita-finale": "nikita_finale"}
+    names = set(sources.values())
+    prune(SPRITE_DIR, names, ".png")
+    prune(PUB / "sprites", names, ".webp")
+    # The TV ships WebP only: the PNG cut-outs of the older JPG sheets are gone from the public folder
+    # (the masters stay in assets-src/sprites).
+    for f in (PUB / "sprites").glob("*.png"):
+        f.unlink()
+        print(f"  removed stale {f.relative_to(ROOT)}")
+    print("characters (masters + static twins for the TV)")
+    for src_name, name in sources.items():
+        src = ART_V3 / f"{src_name}.webp"
         if not src.exists():
-            print(f"skip {key}: sheet not found ({src})")
+            raise SystemExit(f"missing {src}")
+        im = cut_out(src, main_only=name in MAIN_COMPONENT_ONLY)
+        out = master(name)
+        im.save(out, "PNG", optimize=True)
+        twin = PUB / "sprites" / f"{name}.webp"
+        q = save_webp(im, twin, 88, STILL_BUDGET_KB)
+        live = "loop" if name in LIVE_POSES else "still"
+        print(f"  {name:20s} {im.size[0]:4d}x{im.size[1]:<4d} master {out.stat().st_size // 1024:4d} KB  twin q{q:<3d} {twin.stat().st_size // 1024:4d} KB  {live}")
+
+
+def cmd_story() -> None:
+    """«Муляж выхватывает акты»: both figures of the scene stay together (two separate outlines)."""
+    im = cut_out(ART_V3 / "scene-acts-snatch.webp")
+    out = PUB / "art" / "scene-acts-snatch.webp"
+    q = save_webp(im, out, 88, 260)
+    print(f"  art/scene-acts-snatch.webp  {im.size[0]}x{im.size[1]}  q{q}  {out.stat().st_size // 1024} KB")
+
+
+def cmd_phone() -> None:
+    out_dir = PUB / "sprites" / "phone"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    names = {f"{c}_{p}" for c in EMPLOYEES for p in POSES}
+    prune(out_dir, names, ".webp")
+    print("phone figures (idle / panic / victory of every employee, native height)")
+    for name in sorted(names):
+        src = master(name)
+        if not src.exists():
+            raise SystemExit(f"missing {src}: run `characters` first")
+        with Image.open(src) as s:
+            im = s.convert("RGBA")
+        out = out_dir / f"{name}.webp"
+        q = save_webp(im, out, 88, PHONE_BUDGET_KB, floor=60)
+        kb = out.stat().st_size / 1024
+        print(f"  {out.name:24s} {im.size[0]:4d}x{im.size[1]:<4d} q{q:<3d} {kb:5.1f} KB  {'OK' if kb < PHONE_BUDGET_KB else 'TOO BIG'}")
+
+
+def head_centre(alpha: np.ndarray, top: int) -> int:
+    """Horizontal centre of the head: the middle of the ink in the eye band (no raised hand reaches it)."""
+    mids = []
+    for row in alpha[top + 30 : top + 90]:
+        xs = np.nonzero(row > 60)[0]
+        if len(xs):
+            mids.append((int(xs.min()) + int(xs.max())) / 2)
+    return int(round(sum(mids) / len(mids)))
+
+
+def runs(row: np.ndarray) -> list[tuple[int, int]]:
+    """Opaque stretches of one row: [(first, last), …]."""
+    out: list[tuple[int, int]] = []
+    start = None
+    for x, v in enumerate(row):
+        if v and start is None:
+            start = x
+        if not v and start is not None:
+            out.append((start, x - 1))
+            start = None
+    if start is not None:
+        out.append((start, len(row) - 1))
+    return out
+
+
+# Their idle pose waves with a hand beside the head: inside the square of a portrait the forearm
+# joins the shoulder, so the hand cannot be dropped as a separate outline — it is cut row by row.
+WAVING = {"andrey", "denis", "maks"}
+
+
+def drop_raised_hand(crop: np.ndarray) -> None:
+    """Row by row from the eyes down, keep only the outline the head continues into (neck, shoulders)."""
+    alpha = crop[..., 3]
+    prev_lo = prev_hi = alpha.shape[1] // 2
+    for y in range(alpha.shape[0] // 4, alpha.shape[0]):
+        found = runs(alpha[y] > 40)
+        if not found:
             continue
-        print(f"slice {src.name}")
-        for name, clean in cut_sheet(key):
-            out = SPRITE_DIR / f"{name}.png"
-            clean.save(out, "PNG", optimize=True)
-            (PUB / "sprites" / out.name).write_bytes(out.read_bytes())
-            print(f"  {out.name:24s} {clean.size[0]}x{clean.size[1]}  {out.stat().st_size // 1024} KB")
-
-
-def head_box(sprite: Image.Image) -> tuple[int, int, int, int]:
-    """Square around the head: the blob touched by the top-most ink inside the top third of the figure."""
-    a = np.array(sprite)
-    h, w = a.shape[:2]
-    band_h = int(h * 0.34)
-    ink = a[:band_h, :, 3] > 80
-    labels, n = components(ink)
-    if n == 0:
-        return (0, 0, w, w)
-    top_label = int(labels[np.nonzero(labels)[0][0], np.nonzero(labels)[1][0]])
-    ys, xs = np.nonzero(labels == top_label)
-    # The blob may still include a raised forearm: use the widest dense rows (the skull) for the width.
-    hw = xs.max() - xs.min() + 1
-    cx = (xs.min() + xs.max()) / 2
-    top = ys.min()
-    size = int(hw * 1.42)
-    left = int(cx - size / 2)
-    return (left, int(top - size * 0.04), left + size, int(top - size * 0.04) + size)
+        # the run with the most overlap with the one kept on the previous row
+        lo, hi = max(found, key=lambda r: min(r[1], prev_hi) - max(r[0], prev_lo))
+        # the last rows: the forearm joins the shoulder, so the run grows to the left — cut it where
+        # the shoulder edge was on the previous row
+        if prev_lo - lo > 12:
+            lo = prev_lo - 4
+        row = alpha[y]
+        row[: max(0, lo - 2)] = 0
+        row[hi + 3 :] = 0
+        prev_lo, prev_hi = lo, hi
 
 
 def cmd_portraits() -> None:
     out_dir = PUB / "portraits"
     out_dir.mkdir(parents=True, exist_ok=True)
-    for old in out_dir.glob("*.png"):
-        old.unlink()  # earlier pipeline wrote PNG; portraits are WebP now
-    size = 176
-    for cid in SPRITE_IDS:
-        sprite_path = SPRITE_DIR / (f"{cid}_idle.png" if cid != "mulyazh" else "mulyazh_smug.png")
-        if not sprite_path.exists():
-            print(f"skip portrait {cid}: no sprite")
-            continue
-        sprite = Image.open(sprite_path).convert("RGBA")
-        l, t, r, b = head_box(sprite)
-        dx, dy, zoom = PORTRAIT_TWEAK.get(cid, (0.0, 0.0, 1.0))
-        side = (r - l) / zoom
-        l = l + (r - l) * dx - (side - (r - l)) / 2
-        t = t + (r - l) * dy - (side - (r - l)) / 2
-        pad = 16
-        canvas = Image.new("RGBA", (sprite.size[0] + pad * 2, sprite.size[1] + pad * 2), (0, 0, 0, 0))
-        canvas.paste(sprite, (pad, pad))
-        face = canvas.crop((int(l + pad), int(t + pad), int(l + pad + side), int(t + pad + side))).resize((size * 4, size * 4), Image.Resampling.LANCZOS)
+    size = PORTRAIT_SIZE
+    big = size * 4
+    for cid in [*EMPLOYEES, "mulyazh"]:
+        src = master(f"{cid}_idle" if cid != "mulyazh" else "mulyazh_smug")
+        if not src.exists():
+            raise SystemExit(f"missing {src}: run `characters` first")
+        sprite = Image.open(src).convert("RGBA")
+        arr = np.array(sprite)
+        alpha = arr[..., 3]
+        top = int(np.nonzero(alpha.any(axis=1))[0][0])
+        cx = head_centre(alpha, top)
+        # One square for every face: the hair starts a little below the top edge, the chin sits
+        # above the middle, the neck and the shoulders fill the bottom of the sticker.
+        side = 270 if cid == "mulyazh" else 236
+        x0 = max(0, min(sprite.width - side, cx - side // 2))
+        y0 = max(0, top - 10)
+        crop = arr[y0 : y0 + side, x0 : x0 + side].copy()
+        if cid in WAVING:
+            drop_raised_hand(crop)
+        face = Image.fromarray(crop, "RGBA").resize((big, big), Image.Resampling.LANCZOS)
         # Round sticker: cream disc behind the face, ink rim, transparent corners.
-        s4 = size * 4
-        disc = Image.new("L", (s4, s4), 0)
-        ImageDraw.Draw(disc).ellipse((0, 0, s4 - 1, s4 - 1), fill=255)
-        out = Image.new("RGBA", (s4, s4), (255, 251, 242, 255))
+        disc = Image.new("L", (big, big), 0)
+        ImageDraw.Draw(disc).ellipse((0, 0, big - 1, big - 1), fill=255)
+        out = Image.new("RGBA", (big, big), (255, 251, 242, 255))
         out.alpha_composite(face)
-        rim = Image.new("RGBA", (s4, s4), (0, 0, 0, 0))
-        ImageDraw.Draw(rim).ellipse((14, 14, s4 - 15, s4 - 15), outline=(30, 36, 48, 255), width=34)
+        rim = Image.new("RGBA", (big, big), (0, 0, 0, 0))
+        inset = round(big * 0.02)
+        width = round(big * 0.024)
+        ImageDraw.Draw(rim).ellipse((inset, inset, big - 1 - inset, big - 1 - inset), outline=(30, 36, 48, 255), width=width)
         out.alpha_composite(rim)
         out = out.resize((size, size), Image.Resampling.LANCZOS)
-        mask = Image.new("L", (size * 4, size * 4), 0)
-        ImageDraw.Draw(mask).ellipse((0, 0, size * 4 - 1, size * 4 - 1), fill=255)
-        out.putalpha(mask.resize((size, size), Image.Resampling.LANCZOS))
+        out.putalpha(disc.resize((size, size), Image.Resampling.LANCZOS))
         out_path = out_dir / f"{cid}.webp"
-        out.save(out_path, "WEBP", quality=84, method=6)
+        q = save_webp(out, out_path, 86, 40)
         kb = out_path.stat().st_size / 1024
-        print(f"  {out_path.name:20s} {kb:5.1f} KB {'OK' if kb < 25 else 'TOO BIG'}")
+        print(f"  {out_path.name:16s} {size}x{size} q{q}  {kb:5.1f} KB  head at x{cx} in a {side}px square")
 
 
 def camera_move(
@@ -319,9 +312,6 @@ def cmd_backgrounds() -> None:
     bg_dir = PUB / "bg"
     bg_dir.mkdir(parents=True, exist_ok=True)
     lobby_src = GEN_RAW / "final" / "lobby_clean.png"
-
-    # The lobby illustration carries the game title on a ribbon in the sky. Camera moves on that
-    # picture (round locations, map) need the bare landscape, so the ribbon is retouched out.
     clean_src = GEN_RAW / "final" / "lobby_notitle.png"
     if lobby_src.exists():
         import sys
@@ -340,8 +330,8 @@ def cmd_backgrounds() -> None:
     if lobby_src.exists():
         save(Image.open(lobby_src).convert("RGB"), "lobby.jpg")
 
-    # Stand-in locations until bespoke art exists: camera moves on the v3 landscape, colour-graded
-    # per round (bridge over the river / castle walls / deep forest / castle towers at night).
+    # Stand-in locations of the first version: camera moves on that landscape, colour-graded
+    # per round. They are only requested where the illustrated FigCraft scene is missing.
     # name: (centre x, centre y as fractions, zoom, tint, tint strength, brightness, saturation)
     moves = {
         "r1": ((0.672, 0.648), 1.35, (255, 225, 190), 0.14, 0.98, 1.06),
@@ -368,10 +358,7 @@ def cmd_backgrounds() -> None:
         im = Image.open(bush).convert("RGBA")
         im.save(bg_dir / "bush.png", "PNG", optimize=True)
         print(f"  bush.png     {im.size[0]}x{im.size[1]} {(bg_dir / 'bush.png').stat().st_size // 1024} KB")
-    # Phone wallpaper: tiny, soft, < 40 KB — a blurred slice of the landscape keeps the v3 palette on phones.
-    # Sized for an iPhone viewport (390x844 CSS px) and encoded gently: heavy JPEG quantisation
-    # turns a blurred picture into visible blocks when the browser scales it up. It is cut from the
-    # ribbon-free picture, so no cut-off title letters sit behind the phone cards.
+    # Phone wallpaper of the first version: a blurred slice of the landscape (390x844).
     wallpaper = clean_src if clean_src.exists() else bg_dir / "lobby.jpg"
     if wallpaper.exists():
         im = Image.open(wallpaper).convert("RGB")
@@ -396,14 +383,14 @@ def cmd_manifest() -> None:
     anim = poses(PUB / "anim", ".webp")
     # An animated WebP can be taller than its static cut-out (head-room for a jump). Clients
     # scale the image by this factor so the figure keeps the size it has in the static sprite.
-    # The reference is the cut-out the loop was rendered from (assets-src/sprites), falling
+    # The reference is the master the loop was rendered from (assets-src/sprites), falling
     # back to the public static twin for the poses that have one.
     anim_scale: dict[str, float] = {}
     for cid, pose_list in anim.items():
         for pose in pose_list:
-            static = ROOT / "assets-src" / "sprites" / f"{cid}_{pose}.png"
+            static = SPRITE_DIR / f"{cid}_{pose}.png"
             if not static.exists():
-                static = PUB / "sprites" / f"{cid}_{pose}.png"
+                static = PUB / "sprites" / f"{cid}_{pose}.webp"
             webp = PUB / "anim" / f"{cid}_{pose}.webp"
             if not (static.exists() and webp.exists()):
                 continue
@@ -418,7 +405,7 @@ def cmd_manifest() -> None:
     art = {
         "portraits": names(PUB / "portraits"),
         "sprites": poses(PUB / "sprites", ".png"),
-        # static WebP cut-outs (Mr. Mulyazh's poses from the FigCraft mockup)
+        # static WebP cut-outs: every pose of every character (fallback of its loop) and the still-only poses
         "stills": poses(PUB / "sprites", ".webp"),
         "anim": anim,
         "animScale": anim_scale,
@@ -445,16 +432,20 @@ def cmd_manifest() -> None:
         "  (ART.animScale as Record<string, number>)[`${id}_${pose}`] ?? 1;\n"
     )
     (ROOT / "app" / "shared" / "artManifest.ts").write_text(ts, encoding="utf-8")
-    print("manifest:", {k: (len(v) if isinstance(v, list) else sorted(v.keys()) if isinstance(v, dict) else v) for k, v in art.items()})
+    print("manifest:", {k: len(v) for k, v in art.items()})
 
 
 def main(argv: list[str]) -> int:
     cmd = argv[1] if len(argv) > 1 else "all"
-    if cmd in ("slice", "all"):
-        cmd_slice(argv[2] if len(argv) > 2 else None)
+    if cmd in ("characters", "all"):
+        cmd_characters()
+    if cmd in ("story", "all"):
+        cmd_story()
+    if cmd in ("phone", "all"):
+        cmd_phone()
     if cmd in ("portraits", "all"):
         cmd_portraits()
-    if cmd in ("backgrounds", "all"):
+    if cmd in ("backgrounds",):
         cmd_backgrounds()
     if cmd in ("manifest", "all"):
         cmd_manifest()

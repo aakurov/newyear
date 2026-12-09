@@ -16,10 +16,11 @@ app/public/assets as optimised WebP:
   art/fly-calendar-*.webp, fly-bell-*.webp calendars and bells keyed out of the round-1 sky (they fly)
   art/acts-folder.webp                    gold folder with the signed acts
   art/skippy.webp                         Skippy the paperclip (transparent)
-  sprites/mulyazh_*.png, nikita_holds.png new cut-outs: static poses + sources for AniCraft loops
-  sprites/phone/*.webp                    small idle / panic / victory figures for phone screens
 
-Every cut-out keeps a real alpha channel (no white box), and the run ends with an alpha audit.
+The characters (Mr. Mulyazh, Nikita and the eight employees) are not cut out of the mockup any
+more: scripts/build_art.py builds their sprites, portraits and phone figures from the 684 px art
+of assets-src/figcraft/art-v3, and scripts/build_anims.py renders the loops. The run ends with an
+audit of everything that has to stay transparent (no white box) and inside its size budget.
 """
 import hashlib
 import io
@@ -33,7 +34,6 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 DOC = ROOT / "assets-src" / "figcraft" / "fgis-redesign.figcraft"
 PUB = ROOT / "app" / "public" / "assets"
-SRC_SPRITES = ROOT / "assets-src" / "sprites"
 
 # Embedded image (first 12 hex digits of its sha256) -> name in the game.
 BACKGROUNDS = {
@@ -54,16 +54,6 @@ ART = {
     "6119f81d0e1c": ("art/acts-folder.webp", (720, 658)),  # shown at 240×194 (3× for 4K TVs)
     "9b8f6f9103f8": ("art/skippy.webp", (324, 437)),       # shown at up to 117 px tall
 }
-# Cut-outs from the mockup (684 px tall originals).
-CUTOUTS = {
-    "00099007671f": "mulyazh_peek_folder",  # gloating over the stolen folder, looking right
-    "e2dc329439c1": "mulyazh_peek_left",    # the same behind the right bush, looking left
-    "66da170c97ff": "mulyazh_peek",         # empty hands: «слева кто-то шуршит в кустах»
-    "196213775346": "mulyazh_jump",         # mid-air over the path, folder under his arm
-    "2e40f00f65b9": "mulyazh_press",        # slamming the big red spam button
-    "e9fc9a66fc35": "mulyazh_docs",         # hugging a stack of registry volumes
-    "92902a44fd90": "nikita_holds",         # Nikita with the signed acts
-}
 # Calendars and bells painted into the sky of the round-1 background (px of the 1600×900 original).
 # They are keyed out of the flat cyan sky so the TV scene can make them fly; the sky they sat on
 # is repainted from its own horizontal gradient.
@@ -73,9 +63,14 @@ FLYERS = {
     "fly-calendar-b": (566, 123, 667, 220),
     "fly-bell-b": (352, 184, 473, 274),
 }
-# Poses that scripts/build_anims.py turns into a live loop; the still is its fallback.
-LIVE_POSES = ("mulyazh_press", "mulyazh_docs")
-LIVE_H = 460
+# Upper bounds of the files the audit walks through (KB per file).
+BUDGETS = {
+    "art": 260,
+    "portraits": 25,
+    "sprites": 150,
+    "sprites/phone": 45,  # one-hand phones on mobile internet
+    "anim": 420,
+}
 
 
 def load_doc() -> tuple[dict, dict[str, bytes]]:
@@ -176,50 +171,29 @@ def build() -> None:
             im = im.resize(size, Image.LANCZOS)
         save_webp(im, rel, 84, budget_kb=160)
 
-    print("cut-outs")
-    for prefix, name in CUTOUTS.items():
-        im = pick(images, prefix)
-        # The originals carry a 12 px transparent margin; drop it so every pose scales the same way.
-        box = im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
-        im = im.crop(box)
-        save_webp(im, f"sprites/{name}.webp", 86, budget_kb=110)
-        if name in LIVE_POSES:
-            # AniCraft loops are rendered from this cut-out; 460 px keeps the loop the size of the others.
-            im = im.resize((round(im.width * LIVE_H / im.height), LIVE_H), Image.LANCZOS)
-        src = SRC_SPRITES / f"{name}.png"
-        im.save(src, "PNG", optimize=True)
-        print(f"  assets-src/sprites/{name}.png   {im.size[0]}x{im.size[1]}  {src.stat().st_size / 1024:.0f} KB")
-
-    print("phone figures (idle / panic / victory of every employee, 460 px tall cut-outs)")
-    for char in ("nikita", "lesha", "denis", "dima", "irina", "andrey", "tatyana", "maks"):
-        for pose in ("idle", "panic", "victory"):
-            src = SRC_SPRITES / f"{char}_{pose}.png"
-            if not src.exists():
-                raise SystemExit(f"missing {src}")
-            with Image.open(src) as s:
-                im = s.convert("RGBA")
-                box = im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox()
-                save_webp(im.crop(box), f"sprites/phone/{char}_{pose}.webp", 80, budget_kb=34)
-
 
 def audit() -> None:
     """Fail loudly on a white box around a figure or an oversize file."""
     bad = []
-    cutouts = [f"sprites/{n}.webp" for n in CUTOUTS.values()]
-    for rel in [rel for rel, _ in ART.values()] + cutouts:
-        f = PUB / rel
-        if not f.exists():
+    checked = 0
+    for folder, budget in BUDGETS.items():
+        for f in sorted((PUB / folder).glob("*.webp")):
+            rel = f"{folder}/{f.name}"
+            checked += 1
+            if f.stat().st_size > budget * 1024:
+                bad.append(f"{rel}: {f.stat().st_size / 1024:.0f} KB, budget {budget} KB")
+            with Image.open(f) as im:  # the first frame of an animated WebP
+                a = im.convert("RGBA").getchannel("A")
+                w, h = a.size
+                corners = [a.crop(box).getextrema()[1] for box in ((0, 0, 3, 3), (w - 3, 0, w, 3), (0, h - 3, 3, h), (w - 3, h - 3, w, h))]
+            if max(corners) > 8:
+                bad.append(f"{rel}: opaque corners (alpha {max(corners)})")
+    for rel in [rel for rel, _ in ART.values()]:
+        if not (PUB / rel).exists():
             bad.append(f"{rel}: missing")
-            continue
-        with Image.open(f) as im:
-            if rel.startswith("bg/"):
-                continue
-            a = im.convert("RGBA").getchannel("A")
-            if a.getextrema()[0] > 8:
-                bad.append(f"{rel}: opaque corners (alpha min {a.getextrema()[0]})")
     if bad:
         raise SystemExit("alpha audit failed:\n  " + "\n  ".join(bad))
-    print("alpha audit: OK")
+    print(f"alpha audit: OK ({checked} files, transparent corners, inside the budgets)")
 
 
 def main(argv: list[str]) -> int:

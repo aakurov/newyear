@@ -5,6 +5,11 @@ symbol whose transformation point sits on the feet line, so squash, stretch and 
 the figure slide or float. Each pose below is periodic over the loop (or ends on a still hold),
 and the duplicate closing frame is not exported, so playback loops without a jump.
 
+The cut-outs are the masters of scripts/build_art.py (assets-src/sprites, native 660 px art of
+assets-src/figcraft/art-v3): idle / panic / victory of the eight employees and smug / caught /
+press / docs of Mr. Mulyazh. The motion recipes were tuned on 460 px cut-outs, so every padding
+and translation is scaled with the height of the sprite it is applied to.
+
   python -I scripts/build_anims.py                   # everything
   python -I scripts/build_anims.py nikita_idle ...   # selected loops
 
@@ -22,7 +27,7 @@ from pathlib import Path
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from anim_clean import clean_frame, denoise  # noqa: E402
+from anim_clean import clean_frame, denoise, quantize_alpha  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 AC = Path(r"C:\Program Files\ArtCraft\AniCraft\anicraft-cli.exe")
@@ -33,6 +38,13 @@ OUT_WEB = ROOT / "app" / "public" / "assets" / "anim"
 QUALITY = 76
 DENOISE = 0.5
 INK = "#1E2430"
+# Height of the cut-outs the motion recipes (paddings and translations in px) were tuned on.
+REF_H = 460
+# Upper bound for one TV loop; the colour quality steps down to QUALITY_FLOOR until the file fits it.
+BUDGET_KB = 420
+QUALITY_FLOOR = 70
+# Alpha steps on the anti-aliased edge of a frame: the lossless alpha plane is the bulk of a loop.
+ALPHA_LEVELS = 16
 
 
 def ac(args: list[str]) -> str:
@@ -61,14 +73,8 @@ LOOP_ANIMS: dict[str, dict] = {
     "nikita_idle": {"fps": 8, "frames": 16, "at": lambda i, n: pose(1 + 0.010 * wave(i, n, 1), 1 - 0.014 * wave(i, n, 1), 1.1 * sine(i, n, 1))},
     # «Паника»: fast tremble (5 wobbles per second) with a slower panic pump
     "nikita_panic": {"fps": 20, "frames": 20, "at": lambda i, n: pose(1 + 0.025 * wave(i, n, 2), 1 - 0.030 * wave(i, n, 2), 2.5 * sine(i, n, 5, 0.25), 3.5 * sine(i, n, 5))},
-    # «Решаю»: four quick "typing" nods inside one slow lean
-    "nikita_solve": {"fps": 8, "frames": 16, "at": lambda i, n: pose(1 + 0.008 * wave(i, n, 1), 1 - 0.012 * wave(i, n, 1) - 0.006 * abs(sine(i, n, 2)), 1.6 * sine(i, n, 1), 0, -2.5 * abs(sine(i, n, 2)))},
-    # Mulyazh with the folder: tip-toe bounces, gloating rock
-    "mulyazh_steal": {"fps": 8, "frames": 16, "at": lambda i, n: pose(1 + 0.024 * wave(i, n, 4) - 0.008 * (1 - wave(i, n, 4)), 1 - 0.030 * wave(i, n, 4) + 0.012 * (1 - wave(i, n, 4)), 2.2 * sine(i, n, 1), 0, -7 * (1 - wave(i, n, 4)))},
     # «Ха-ха!»: belly laugh
     "mulyazh_smug": {"fps": 8, "frames": 16, "at": lambda i, n: pose(1 + 0.030 * wave(i, n, 5), 1 - 0.040 * wave(i, n, 5), 1.2 * sine(i, n, 5, 0.25))},
-    # Plotting the next trap: leans in, fingers drumming
-    "mulyazh_trap": {"fps": 8, "frames": 16, "at": lambda i, n: pose(1 + 0.012 * wave(i, n, 2), 1 - 0.016 * wave(i, n, 2), -3.5 * wave(i, n, 1) + 0.8 * sine(i, n, 6), 0, -3 * wave(i, n, 2))},
     # Defeated: shiver (4 wobbles per second) while slowly wilting
     "mulyazh_caught": {"fps": 16, "frames": 16, "at": lambda i, n: pose(1 + 0.020 * wave(i, n, 1), 1 - 0.030 * wave(i, n, 1), 2.0 * sine(i, n, 4, 0.25), 2.2 * sine(i, n, 4))},
     # Spam button: one hit per 8 frames at 16 fps — wind up over the button, slam, rebound
@@ -109,7 +115,6 @@ KEYED_ANIMS: dict[str, dict] = {
 for _emp in ("lesha", "denis", "dima", "irina", "andrey", "tatyana", "maks"):
     LOOP_ANIMS[f"{_emp}_idle"] = LOOP_ANIMS["nikita_idle"]
     LOOP_ANIMS[f"{_emp}_panic"] = LOOP_ANIMS["nikita_panic"]
-    LOOP_ANIMS[f"{_emp}_solve"] = LOOP_ANIMS["nikita_solve"]
     KEYED_ANIMS[f"{_emp}_victory"] = {"fps": 20, "frames": 20, "keys": VICTORY_KEYS}
 
 
@@ -131,16 +136,21 @@ def frames_to_webp(name: str, frames_dir: Path, n: int, w: int, h: int, fps: int
     files = sorted(frames_dir.glob("*.png"))
     if len(files) != n:
         raise SystemExit(f"{name}: expected {n} frames, got {len(files)}")
-    frames = [denoise(clean_frame(Image.open(f).convert("RGBA")), DENOISE) for f in files]
+    frames = [quantize_alpha(denoise(clean_frame(Image.open(f).convert("RGBA")), DENOISE), ALPHA_LEVELS) for f in files]
     if any(fr.size != (w, h) for fr in frames):
         raise SystemExit(f"{name}: frame size {frames[0].size} != stage {(w, h)}")
     if crop:
         frames = [fr.crop(crop) for fr in frames]
     OUT_WEB.mkdir(parents=True, exist_ok=True)
     out = OUT_WEB / f"{name}.webp"
-    frames[0].save(out, "WEBP", save_all=True, append_images=frames[1:], duration=round(1000 / fps), loop=0, quality=QUALITY, method=3)
-    kb = out.stat().st_size / 1024
-    print(f"  {out.name:22s} {len(frames):2d} frames {frames[0].size[0]}x{frames[0].size[1]} @ {fps} fps  {kb:6.1f} KB  {'OK' if kb < 400 else 'TOO BIG'}")
+    q = QUALITY
+    while True:
+        frames[0].save(out, "WEBP", save_all=True, append_images=frames[1:], duration=round(1000 / fps), loop=0, quality=q, method=4)
+        kb = out.stat().st_size / 1024
+        if kb <= BUDGET_KB or q <= QUALITY_FLOOR:
+            break
+        q -= 3
+    print(f"  {out.name:22s} {len(frames):2d} frames {frames[0].size[0]}x{frames[0].size[1]} @ {fps} fps  q{q}  {kb:6.1f} KB  {'OK' if kb <= BUDGET_KB else 'TOO BIG'}")
     return out
 
 
@@ -150,7 +160,8 @@ def build_symbol_loop(name: str, spec: dict, keys: list | None) -> Path:
         print(f"skip {name}: {sprite.name} missing")
         raise SystemExit(1)
     sw, sh = Image.open(sprite).size
-    pad_x, pad_top, pad_bottom = 44, 96, 14
+    k = sh / REF_H  # the recipes are written for a 460 px cut-out
+    pad_x, pad_top, pad_bottom = round(44 * k), round(96 * k), round(14 * k)
     w, h = sw + pad_x * 2, sh + pad_top + pad_bottom
     feet_x, feet_y = w / 2, h - pad_bottom
     centre_y = feet_y - sh / 2
@@ -175,7 +186,7 @@ def build_symbol_loop(name: str, spec: dict, keys: list | None) -> Path:
             {"cmd": "timeline.insert_keyframe", "params": {"frame": frame, "advance": False}},
             {"cmd": "timeline.goto", "params": {"frame": frame}},
             {"cmd": "edit.select_all", "params": {}},
-            {"cmd": "element.set_transform", "params": {"x": feet_x + p.get("dx", 0.0), "y": centre_y + p.get("dy", 0.0), "sx": p["sx"], "sy": p["sy"], "rotation": p.get("rotation", 0.0)}},
+            {"cmd": "element.set_transform", "params": {"x": feet_x + p.get("dx", 0.0) * k, "y": centre_y + p.get("dy", 0.0) * k, "sx": p["sx"], "sy": p["sy"], "rotation": p.get("rotation", 0.0)}},
         ]
 
     if keys is None:
@@ -337,9 +348,26 @@ def build_vortex() -> Path:
     return frames_to_webp(name, render_frames(doc, name, n), n, size, size, fps, (6, 6, size - 6, size - 6))
 
 
+def prune() -> None:
+    """Delete the loops (and their documents) of poses the game does not use any more."""
+    keep = set(LOOP_ANIMS) | set(KEYED_ANIMS) | {"vortex_spin"}
+    for folder, exts in ((OUT_WEB, (".webp",)), (ANICRAFT_DIR, (".anicraft", "_script.json"))):
+        if not folder.exists():
+            continue
+        for f in sorted(folder.glob("*")):
+            if not f.is_file():
+                continue
+            name = f.name[: -len("_script.json")] if f.name.endswith("_script.json") else f.stem
+            if name not in keep and f.name.endswith(exts):
+                f.unlink()
+                print(f"  removed stale {f.relative_to(ROOT)}")
+
+
 def main(argv: list[str]) -> int:
     only = set(argv[1:])
     ANICRAFT_DIR.mkdir(parents=True, exist_ok=True)
+    if not only:
+        prune()
     for name, spec in LOOP_ANIMS.items():
         if only and name not in only:
             continue
@@ -350,6 +378,8 @@ def main(argv: list[str]) -> int:
         build_symbol_loop(name, spec, spec["keys"])
     if not only or "vortex_spin" in only:
         build_vortex()
+    if not only:
+        print("loops done — now refresh the manifest: python -I scripts/build_art.py manifest")
     return 0
 
 

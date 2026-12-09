@@ -36,7 +36,14 @@ export default function HostControls({ state, muted, onToggleMute, showPhase = t
     <div className="ctl">
       {phase !== "lobby" && showPhase && (
         <div className="ctl-phase">
-          Раунд {round} из 4 <span>/ {meta.short}</span>
+          {/* After the last round the game is in the finale or on the board, not in «round 4». */}
+          {phase === "finale" || phase === "awards" ? (
+            phase === "finale" ? "Финал" : "Награды"
+          ) : (
+            <>
+              Раунд {round} из 4 <span>/ {meta.short}</span>
+            </>
+          )}
         </div>
       )}
 

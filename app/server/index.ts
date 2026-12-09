@@ -468,7 +468,9 @@ function advanceAfterResults() {
  */
 function finishGame() {
   cancel();
-  const survivors = getAlivePlayers();
+  const survivors = [...getAlivePlayers()].sort(
+    (a, b) => b.score - a.score || a.stats.totalSec - b.stats.totalSec || a.shortName.localeCompare(b.shortName, "ru")
+  );
   const awards: AwardItem[] = [];
   const taken = new Set<string>();
   const award = (title: string, pick: PlayerState[] | undefined, fallback: PlayerState[] = []) => {
@@ -654,6 +656,26 @@ io.on("connection", (socket) => {
     } else {
       ack?.({ ok: false });
     }
+  });
+
+  // Free the player's seat in the lobby so they can pick another character
+  socket.on("player:leave", (payload: { playerId?: string } | undefined, ack?: (resp: { ok: boolean }) => void) => {
+    if (state.phase !== "lobby") {
+      ack?.({ ok: false });
+      return;
+    }
+    const pid = socketToPlayer.get(socket.id) ?? payload?.playerId;
+    const existing = getPlayer(pid);
+    if (!existing || existing.isBot) {
+      ack?.({ ok: false });
+      return;
+    }
+    state.players = state.players.filter((p) => p.playerId !== existing.playerId);
+    for (const [sid, mappedPid] of [...socketToPlayer.entries()]) {
+      if (mappedPid === existing.playerId) socketToPlayer.delete(sid);
+    }
+    broadcastState();
+    ack?.({ ok: true });
   });
 
   // A player closed the task on their phone; the team wins only when EVERYONE finishes.

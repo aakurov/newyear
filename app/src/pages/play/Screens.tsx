@@ -93,7 +93,17 @@ export function CharacterPicker({
 }
 
 /** «Ты в игре!» — the seat is taken, wait for the host to start. */
-export function ReadyScreen({ me, count }: { me: PlayerState; count: number }) {
+export function ReadyScreen({
+  me,
+  count,
+  leaving,
+  onLeave
+}: {
+  me: PlayerState;
+  count: number;
+  leaving: boolean;
+  onLeave: () => void;
+}) {
   return (
     <>
       <PhoneHead bg={HEADS.lobby.bg} line={HEADS.lobby.line} dot={HEADS.lobby.dot} title="Охота за актами">
@@ -110,7 +120,9 @@ export function ReadyScreen({ me, count }: { me: PlayerState; count: number }) {
         <div className="p-name-lg">{me.name}</div>
         <div style={{ marginTop: 6, textAlign: "center", fontSize: 17, fontWeight: 700, color: "#415C71" }}>В команде {count} из 8</div>
         <div className="p-bottom">
-          <PhoneBtn onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>На общий экран</PhoneBtn>
+          <PhoneBtn className="p-btn-white" onClick={onLeave} disabled={leaving}>
+            {leaving ? "Освобождаем место…" : "Сменить персонажа"}
+          </PhoneBtn>
         </div>
       </div>
     </>

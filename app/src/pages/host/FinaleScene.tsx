@@ -7,16 +7,23 @@ import { ActsFolder } from "./OutcomeScene";
 /** «Акты вернулись!» — Nikita holds the folder, Муляж is caught, confetti falls. */
 export default function FinaleScene({ state, onNext }: { state: GameState; onNext: () => void }) {
   const survivors = state.finale?.survivors ?? state.players.filter((p) => p.alive);
-  // Nikita brings the acts back (the mockup); if a trap caught him, the best surviving colleague does.
+  // The mockup: Nikita brings the acts back. If a trap caught him, the best surviving colleague does.
   const nikita = state.players.find((p) => p.characterId === "nikita");
-  const hero = nikita?.alive ? nikita : ([...survivors].sort((a, b) => b.score - a.score)[0] ?? nikita ?? state.players[0]);
-  const heroId = hero?.characterId ?? "nikita";
+  const nikitaBack = Boolean(nikita?.alive) || survivors.length === 0;
+  const carrier = [...survivors].sort((a, b) => b.score - a.score)[0] ?? state.players[0];
 
   return (
     <div className="anim-scene" style={{ position: "absolute", inset: 0 }}>
       <Backdrop name="r4" />
-      <Figure id={heroId} pose="idle" cx={738} top={157} h={460} className="anim-pop" alt={hero?.shortName ?? "Команда"} />
-      <ActsFolder x={738} y={374} />
+      {nikitaBack ? (
+        // «Никита вернул акты»: the illustrated still of Nikita with the returned folder
+        <Figure id="nikita" pose="finale" cx={738} top={157} h={460} className="anim-pop" alt="Никита с актами" />
+      ) : (
+        <>
+          <Figure id={carrier?.characterId ?? "nikita"} pose="idle" cx={738} top={157} h={460} className="anim-pop" alt={carrier?.shortName ?? "Команда"} />
+          <ActsFolder x={738} y={374} />
+        </>
+      )}
       <Figure id="mulyazh" pose="caught" cx={1074.5} top={117} h={502} className="anim-pop" alt="Мистер Муляж" />
 
       <Panel x={40} y={82} w={536} h={321} r={34} bg="#FFF9EA" border="#DFC885" className="anim-pop">

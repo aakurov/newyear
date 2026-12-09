@@ -162,30 +162,18 @@ export default function PlayerScreen() {
     };
   }, [playerId]);
 
-  // Sit back down automatically after a page reload or a dropped connection — but not after the
-  // host's deliberate "full reset" (that one happens without a disconnect). A drop re-arms the
-  // auto-join; being seated again (the server re-bound the socket) consumes it.
-  const autoJoinAllowed = useRef(true);
-  useEffect(() => {
-    const onDrop = () => {
-      autoJoinAllowed.current = true;
-    };
-    socket.on("disconnect", onDrop);
-    return () => {
-      socket.off("disconnect", onDrop);
-    };
-  }, []);
-  useEffect(() => {
-    if (me) autoJoinAllowed.current = false;
-  }, [me]);
-  const joiningNow = joining;
-  useEffect(() => {
-    if (!connected || !isLobby || me || joiningNow || !autoJoinAllowed.current) return;
-    const saved = localStorage.getItem(CHAR_KEY) as CharacterId | null;
-    if (!saved || !CHARACTERS.some((c) => c.id === saved)) return;
-    autoJoinAllowed.current = false;
-    join(saved);
-  }, [connected, isLobby, me, joiningNow, join]);
+  const [leaving, setLeaving] = useState(false);
+
+  const leave = useCallback(() => {
+    unlockAudio();
+    sfxPop();
+    setLeaving(true);
+    socket.timeout(4000).emit("player:leave", { playerId }, () => {
+      setLeaving(false);
+      localStorage.removeItem(CHAR_KEY);
+      setSelected(null);
+    });
+  }, [playerId]);
 
   const win = useWin(state, playerId, connected);
   const roundStatus = me ? state?.playerStatuses?.[playerId] ?? null : null;
@@ -193,7 +181,7 @@ export default function PlayerScreen() {
   let screen: ReactNode;
   if (!state) screen = <BootScreen />;
   else if (!me) screen = isLobby ? <CharacterPicker state={state} selected={selected} joining={joining} error={joinError} onSelect={setSelected} onJoin={() => selected && join(selected)} /> : <SpectatorScreen state={state} />;
-  else if (phase === "lobby") screen = <ReadyScreen me={me} count={state.players.length} />;
+  else if (phase === "lobby") screen = <ReadyScreen me={me} count={state.players.length} leaving={leaving} onLeave={leave} />;
   else if (phase === "intro" || phase === "route") screen = <FollowTvScreen state={state} />;
   else if (phase === "round") {
     if (!me.alive) screen = <EliminatedScreen state={state} me={me} />;

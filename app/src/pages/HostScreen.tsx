@@ -32,6 +32,7 @@ const PRELOAD_FIRST = [
   "/assets/sprites/mulyazh_peek_left.webp",
   "/assets/sprites/mulyazh_jump.webp",
   "/assets/sprites/nikita_holds.webp",
+  "/assets/art/scene-acts-snatch.webp",
   "/assets/anim/nikita_idle.webp",
   "/assets/anim/nikita_panic.webp",
   "/assets/anim/mulyazh_smug.webp"
@@ -46,6 +47,7 @@ const PRELOAD_LATER = [
   "/assets/art/trap-server.webp",
   "/assets/art/trap-archive.webp",
   "/assets/art/acts-folder.webp",
+  "/assets/sprites/nikita_finale.webp",
   "/assets/art/fly-calendar-a.webp",
   "/assets/art/fly-bell-a.webp",
   "/assets/art/fly-calendar-b.webp",

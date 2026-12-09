@@ -13,133 +13,106 @@ export const ART = {
     "skippy",
     "tatyana"
   ],
-  "sprites": {
+  "sprites": {},
+  "stills": {
     "andrey": [
       "idle",
       "panic",
-      "solve",
       "victory"
     ],
     "denis": [
       "idle",
       "panic",
-      "solve",
       "victory"
     ],
     "dima": [
       "idle",
       "panic",
-      "solve",
       "victory"
     ],
     "irina": [
       "idle",
       "panic",
-      "solve",
       "victory"
     ],
     "lesha": [
       "idle",
       "panic",
-      "solve",
       "victory"
     ],
     "maks": [
       "idle",
       "panic",
-      "solve",
       "victory"
     ],
     "mulyazh": [
       "caught",
-      "smug",
-      "steal",
-      "trap"
-    ],
-    "nikita": [
-      "idle",
-      "panic",
-      "solve",
-      "victory"
-    ],
-    "skippy": [
-      "idle"
-    ],
-    "tatyana": [
-      "idle",
-      "panic",
-      "solve",
-      "victory"
-    ]
-  },
-  "stills": {
-    "mulyazh": [
       "docs",
       "jump",
       "peek",
       "peek_folder",
       "peek_left",
-      "press"
+      "press",
+      "smug"
     ],
     "nikita": [
-      "holds"
+      "finale",
+      "holds",
+      "idle",
+      "panic",
+      "victory"
+    ],
+    "tatyana": [
+      "idle",
+      "panic",
+      "victory"
     ]
   },
   "anim": {
     "andrey": [
       "idle",
       "panic",
-      "solve",
       "victory"
     ],
     "denis": [
       "idle",
       "panic",
-      "solve",
       "victory"
     ],
     "dima": [
       "idle",
       "panic",
-      "solve",
       "victory"
     ],
     "irina": [
       "idle",
       "panic",
-      "solve",
       "victory"
     ],
     "lesha": [
       "idle",
       "panic",
-      "solve",
       "victory"
     ],
     "maks": [
       "idle",
       "panic",
-      "solve",
       "victory"
     ],
     "mulyazh": [
       "caught",
       "docs",
       "press",
-      "smug",
-      "steal",
-      "trap"
+      "smug"
     ],
     "nikita": [
       "idle",
       "panic",
-      "solve",
       "victory"
     ],
     "tatyana": [
       "idle",
       "panic",
-      "solve",
       "victory"
     ],
     "vortex": [
@@ -147,44 +120,34 @@ export const ART = {
     ]
   },
   "animScale": {
-    "andrey_idle": 1.011,
-    "andrey_panic": 1.015,
-    "andrey_solve": 1.015,
-    "andrey_victory": 1.18,
-    "denis_idle": 1.011,
-    "denis_panic": 1.015,
-    "denis_solve": 1.015,
-    "denis_victory": 1.18,
-    "dima_idle": 1.011,
+    "andrey_idle": 1.008,
+    "andrey_panic": 1.014,
+    "andrey_victory": 1.165,
+    "denis_idle": 1.008,
+    "denis_panic": 1.014,
+    "denis_victory": 1.158,
+    "dima_idle": 1.008,
     "dima_panic": 1.015,
-    "dima_solve": 1.015,
-    "dima_victory": 1.18,
-    "irina_idle": 1.011,
-    "irina_panic": 1.015,
-    "irina_solve": 1.013,
-    "irina_victory": 1.18,
-    "lesha_idle": 1.011,
-    "lesha_panic": 1.017,
-    "lesha_solve": 1.013,
-    "lesha_victory": 1.18,
-    "maks_idle": 1.011,
-    "maks_panic": 1.015,
-    "maks_solve": 1.013,
-    "maks_victory": 1.174,
-    "mulyazh_caught": 1.015,
-    "mulyazh_docs": 1.013,
-    "mulyazh_press": 1.078,
-    "mulyazh_smug": 1.011,
-    "mulyazh_steal": 1.035,
-    "mulyazh_trap": 1.02,
-    "nikita_idle": 1.011,
-    "nikita_panic": 1.015,
-    "nikita_solve": 1.013,
-    "nikita_victory": 1.178,
-    "tatyana_idle": 1.011,
-    "tatyana_panic": 1.015,
-    "tatyana_solve": 1.013,
-    "tatyana_victory": 1.163
+    "dima_victory": 1.165,
+    "irina_idle": 1.008,
+    "irina_panic": 1.012,
+    "irina_victory": 1.179,
+    "lesha_idle": 1.008,
+    "lesha_panic": 1.016,
+    "lesha_victory": 1.173,
+    "maks_idle": 1.008,
+    "maks_panic": 1.014,
+    "maks_victory": 1.168,
+    "mulyazh_caught": 1.014,
+    "mulyazh_docs": 1.009,
+    "mulyazh_press": 1.079,
+    "mulyazh_smug": 1.01,
+    "nikita_idle": 1.008,
+    "nikita_panic": 1.014,
+    "nikita_victory": 1.165,
+    "tatyana_idle": 1.008,
+    "tatyana_panic": 1.009,
+    "tatyana_victory": 1.153
   },
   "bg": [
     "lobby.jpg",
@@ -215,6 +178,7 @@ export const ART = {
     "fly-bell-b",
     "fly-calendar-a",
     "fly-calendar-b",
+    "scene-acts-snatch",
     "skippy",
     "title-logo",
     "trap-archive",

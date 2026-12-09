@@ -6,6 +6,10 @@ from PIL import Image, ImageFilter
 
 def clean_frame(img: Image.Image, floor: int = 10, iters: int = 32) -> Image.Image:
     arr = np.array(img.convert("RGBA")).astype(np.float32)
+    # The generated art is not fully opaque inside the figure: alpha sits at 246..254 with a fine grain.
+    # Snap it to 255. Left as is, the grain makes the interior "half-transparent" and the lossless alpha
+    # plane of a WebP loop costs several times the size of its colour.
+    arr[..., 3] = np.where(arr[..., 3] >= 246, 255, arr[..., 3])
     alpha = np.clip((arr[..., 3] - floor) * (255.0 / (255 - floor)), 0, 255)
     out = arr.copy()
     out[..., 3] = alpha
@@ -31,6 +35,21 @@ def clean_frame(img: Image.Image, floor: int = 10, iters: int = 32) -> Image.Ima
     rgb[~visible] = rgb[visible].mean(axis=0) if visible.any() else 0.0  # one flat colour under full transparency
     out[..., :3] = rgb
     return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGBA")
+
+
+def quantize_alpha(img: Image.Image, levels: int = 16) -> Image.Image:
+    """Fewer alpha steps on the anti-aliased edge of a loop frame.
+
+    The lossless alpha plane is the largest part of an animated WebP (a 3 px edge band of a 660 px
+    figure costs more than its colour): 16 steps instead of 256 take a sixth off the file, and on a
+    2-3 px band the difference (under 9/255 on a few edge pixels) is not visible.
+    """
+    if levels >= 256:
+        return img
+    step = 255.0 / (levels - 1)
+    arr = np.array(img.convert("RGBA"))
+    arr[..., 3] = (np.clip(np.round(arr[..., 3] / step), 0, levels - 1) * step).astype(np.uint8)
+    return Image.fromarray(arr, "RGBA")
 
 
 def denoise(img: Image.Image, sigma: float) -> Image.Image:

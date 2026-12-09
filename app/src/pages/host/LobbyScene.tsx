@@ -100,9 +100,9 @@ export default function LobbyScene({
         <img src={BUSH_R} alt="" draggable={false} style={{ position: "absolute", left: 656, top: 338, width: 295, height: 176 }} />
       </div>
 
-      <img src={LOGO} alt="Охота за актами ФГИС ТП" draggable={false} className="anim-pop" style={{ position: "absolute", left: 36, top: 18, width: 822, height: 177 }} />
+      <img src={LOGO} alt="Охота за актами ФГИС ТП" draggable={false} className="anim-pop" style={{ position: "absolute", left: 48, top: 18, width: 640, height: 164, objectFit: "contain" }} />
 
-      <Panel x={78} y={200} w={380} h={36} r={15} bg="#FFF8E6" border="#DDC28B" className="anim-rise">
+      <Panel x={72} y={186} w={380} h={36} r={15} bg="#FFF8E6" border="#DDC28B" className="anim-rise">
         <Txt x={17} y={7} w={352} size={19} weight={700} color="#374F56">
           Займите своё место в команде
         </Txt>

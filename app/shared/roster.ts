@@ -1,14 +1,14 @@
 import type { CharacterDef, PlayerState, RoundId, RoundMeta } from "./types.js";
 
 /**
- * Asset conventions (all served from app/public/assets):
- *   portraits/{id}.webp          small v3 cartoon face, < 20 KB, used on TV and phones
- *   sprites/{id}_{pose}.png      transparent full-body cut-out (460 px tall)
- *   sprites/{id}_{pose}.webp     static WebP cut-outs from the FigCraft mockup
- *   sprites/phone/{id}_{pose}.webp  the same figures for phone screens (< 35 KB)
+ * Asset conventions (all served from app/public/assets, built by scripts/build_art.py):
+ *   portraits/{id}.webp          352×352 cartoon face on a cream disc, < 25 KB, used on TV and phones
+ *   sprites/{id}_{pose}.webp     static 660 px cut-out (WebP, transparent) — fallback of a loop
+ *   sprites/phone/{id}_{pose}.webp  the same figures for phone screens (< 45 KB)
  *   anim/{id}_{pose}.webp        AniCraft loop (transparent, looping)
  *   bg/*.webp, bg/phone/*.webp   illustrated scenes for TV and phones
- *   art/*.webp                   title ribbon, bushes, trap illustrations, the acts folder, Skippy
+ *   art/*.webp                   title ribbon, bushes, trap illustrations, the acts folder, Skippy,
+ *                                and the story vignettes (the snatch of the acts)
  * Which files really exist is listed in artManifest.ts.
  */
 export const PORTRAITS = "/assets/portraits";
