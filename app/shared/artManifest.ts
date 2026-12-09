@@ -2,10 +2,54 @@
 // Lists the art that really exists in app/public/assets so clients never request a missing file.
 export const ART = {
   "portraits": [
+    "andrey",
+    "denis",
+    "dima",
+    "irina",
+    "lesha",
+    "maks",
     "mulyazh",
-    "nikita"
+    "nikita",
+    "skippy",
+    "tatyana"
   ],
   "sprites": {
+    "andrey": [
+      "idle",
+      "panic",
+      "solve",
+      "victory"
+    ],
+    "denis": [
+      "idle",
+      "panic",
+      "solve",
+      "victory"
+    ],
+    "dima": [
+      "idle",
+      "panic",
+      "solve",
+      "victory"
+    ],
+    "irina": [
+      "idle",
+      "panic",
+      "solve",
+      "victory"
+    ],
+    "lesha": [
+      "idle",
+      "panic",
+      "solve",
+      "victory"
+    ],
+    "maks": [
+      "idle",
+      "panic",
+      "solve",
+      "victory"
+    ],
     "mulyazh": [
       "caught",
       "smug",
@@ -17,9 +61,54 @@ export const ART = {
       "panic",
       "solve",
       "victory"
+    ],
+    "skippy": [
+      "idle"
+    ],
+    "tatyana": [
+      "idle",
+      "panic",
+      "solve",
+      "victory"
     ]
   },
   "anim": {
+    "andrey": [
+      "idle",
+      "panic",
+      "solve",
+      "victory"
+    ],
+    "denis": [
+      "idle",
+      "panic",
+      "solve",
+      "victory"
+    ],
+    "dima": [
+      "idle",
+      "panic",
+      "solve",
+      "victory"
+    ],
+    "irina": [
+      "idle",
+      "panic",
+      "solve",
+      "victory"
+    ],
+    "lesha": [
+      "idle",
+      "panic",
+      "solve",
+      "victory"
+    ],
+    "maks": [
+      "idle",
+      "panic",
+      "solve",
+      "victory"
+    ],
     "mulyazh": [
       "caught",
       "smug",
@@ -27,6 +116,12 @@ export const ART = {
       "trap"
     ],
     "nikita": [
+      "idle",
+      "panic",
+      "solve",
+      "victory"
+    ],
+    "tatyana": [
       "idle",
       "panic",
       "solve",
@@ -37,6 +132,30 @@ export const ART = {
     ]
   },
   "animScale": {
+    "andrey_idle": 1.011,
+    "andrey_panic": 1.015,
+    "andrey_solve": 1.015,
+    "andrey_victory": 1.18,
+    "denis_idle": 1.011,
+    "denis_panic": 1.015,
+    "denis_solve": 1.015,
+    "denis_victory": 1.18,
+    "dima_idle": 1.011,
+    "dima_panic": 1.015,
+    "dima_solve": 1.015,
+    "dima_victory": 1.18,
+    "irina_idle": 1.011,
+    "irina_panic": 1.015,
+    "irina_solve": 1.013,
+    "irina_victory": 1.18,
+    "lesha_idle": 1.011,
+    "lesha_panic": 1.017,
+    "lesha_solve": 1.013,
+    "lesha_victory": 1.18,
+    "maks_idle": 1.011,
+    "maks_panic": 1.015,
+    "maks_solve": 1.013,
+    "maks_victory": 1.174,
     "mulyazh_caught": 1.015,
     "mulyazh_smug": 1.011,
     "mulyazh_steal": 1.035,
@@ -44,7 +163,11 @@ export const ART = {
     "nikita_idle": 1.011,
     "nikita_panic": 1.015,
     "nikita_solve": 1.013,
-    "nikita_victory": 1.178
+    "nikita_victory": 1.178,
+    "tatyana_idle": 1.011,
+    "tatyana_panic": 1.015,
+    "tatyana_solve": 1.013,
+    "tatyana_victory": 1.163
   },
   "bg": [
     "lobby.jpg",

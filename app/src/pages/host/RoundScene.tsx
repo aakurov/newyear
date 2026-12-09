@@ -189,8 +189,6 @@ export default function RoundScene({ state }: RoundProps) {
   const decider = state.players.find((p) => p.playerId === state.deciderId);
   const p1 = state.players.find((p) => p.playerId === state.target1Id);
   const p2 = state.players.find((p) => p.playerId === state.target2Id);
-  const nikita = state.players.find((p) => p.characterId === "nikita");
-  const nikitaOnRemote = Boolean(nikita && !nikita.alive);
   const trapped = p2 && p2.playerId !== p1?.playerId ? [p1, p2] : [p1];
   const low = state.timerLeft <= 5;
   const deciderLost = Boolean(decider && !decider.isBot && !decider.connected);
@@ -257,9 +255,9 @@ export default function RoundScene({ state }: RoundProps) {
         <Telemetry round={round} lp={state.liveProgress} />
       </div>
 
-      {/* Dora-style prompt */}
+      {/* Skippy helper bar */}
       <div style={{ position: "absolute", left: 120, top: 822, width: 1680, zIndex: 14 }}>
-        <Dialogue speakerId="nikita" nameTag={nikitaOnRemote ? "НИКИТА ВЕЩАЕТ С УДАЛЁНКИ 👻" : "НИКИТА {ГОСТ ОН}"} remote={nikitaOnRemote} tagColor="#2563EB" text={meta.hostPrompt} />
+        <Dialogue speakerId="skippy" nameTag="СКИППИ (ПОМОЩНИК ФГИС ТП) 📎" tagColor="#7C3AED" text={meta.hostPrompt} />
       </div>
     </div>
   );

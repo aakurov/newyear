@@ -89,6 +89,13 @@ KEYED_ANIMS: dict[str, dict] = {
     "nikita_victory": {"fps": 20, "frames": 20, "keys": VICTORY_KEYS},
 }
 
+# Register all 7 additional playable employees with identical feet-anchored loops
+for _emp in ("lesha", "denis", "dima", "irina", "andrey", "tatyana", "maks"):
+    LOOP_ANIMS[f"{_emp}_idle"] = LOOP_ANIMS["nikita_idle"]
+    LOOP_ANIMS[f"{_emp}_panic"] = LOOP_ANIMS["nikita_panic"]
+    LOOP_ANIMS[f"{_emp}_solve"] = LOOP_ANIMS["nikita_solve"]
+    KEYED_ANIMS[f"{_emp}_victory"] = {"fps": 20, "frames": 20, "keys": VICTORY_KEYS}
+
 
 def layer_ids(doc: Path) -> dict[str, int]:
     info = json.loads(ac(["info", str(doc)]))
@@ -115,7 +122,7 @@ def frames_to_webp(name: str, frames_dir: Path, n: int, w: int, h: int, fps: int
         frames = [fr.crop(crop) for fr in frames]
     OUT_WEB.mkdir(parents=True, exist_ok=True)
     out = OUT_WEB / f"{name}.webp"
-    frames[0].save(out, "WEBP", save_all=True, append_images=frames[1:], duration=round(1000 / fps), loop=0, quality=QUALITY, method=6)
+    frames[0].save(out, "WEBP", save_all=True, append_images=frames[1:], duration=round(1000 / fps), loop=0, quality=QUALITY, method=3)
     kb = out.stat().st_size / 1024
     print(f"  {out.name:22s} {len(frames):2d} frames {frames[0].size[0]}x{frames[0].size[1]} @ {fps} fps  {kb:6.1f} KB  {'OK' if kb < 400 else 'TOO BIG'}")
     return out
