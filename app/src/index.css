@@ -1,18 +1,69 @@
+/* ============================================================
+   «Охота за актами ФГИС ТП» — cartoon design system (v3)
+   Motion rules (animate skill): transform / opacity only,
+   strong ease-out for everything that enters, reduced-motion safe.
+   ============================================================ */
+
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("/fonts/nunito-cyrillic-ext.woff2") format("woff2");
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("/fonts/nunito-cyrillic.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("/fonts/nunito-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("/fonts/nunito-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 :root {
   --ink: #1e2430;
   --cream: #fffbf2;
+  --paper: #fffdf8;
   --amber: #f59e0b;
   --amber-dark: #d97706;
+  --amber-light: #fcd34d;
   --emerald: #16a34a;
+  --emerald-light: #86efac;
   --coral: #ea580c;
   --danger: #dc2626;
+  --danger-light: #fca5a5;
   --royal: #2563eb;
+  --royal-light: #eff6ff;
   --purple: #7c3aed;
+  --purple-light: #f3e8ff;
+  --muted: #64748b;
 
   /* Emil Kowalski animate skill tokens */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-back: cubic-bezier(0.34, 1.56, 0.64, 1); /* easings.co "back-out": cartoon pop */
+  --dur-press: 120ms;
+  --dur-fast: 180ms;
+  --dur-base: 260ms;
+  --dur-scene: 420ms;
 }
 
 * {
@@ -27,18 +78,25 @@ body,
   padding: 0;
   width: 100%;
   min-height: 100dvh;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, sans-serif;
+  font-family: "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   color: var(--ink);
   background: #141923;
   overflow-x: hidden;
-  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: none; /* no pull-to-refresh / rubber band while the round timer runs */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 button {
   touch-action: manipulation;
 }
 
-/* Cartoon 2D v3 Card & Button styling */
+img {
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+/* ---------- Comic card: cream panel with a thick ink outline and a hard offset shadow ---------- */
 .comic-card {
   background: var(--cream);
   border: 3.5px solid var(--ink);
@@ -46,42 +104,77 @@ button {
   box-shadow: 0 6px 0 var(--ink);
 }
 
+/* ---------- Comic button ---------- */
+/* Two pseudo layers behind the label: the hard ink shadow (::before) and the coloured face
+   (::after, painted with the button's own background via `inherit`). The press feedback is a
+   pure transform: the label and face slide down onto the shadow — no box-shadow animation. */
 .comic-btn {
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
+  min-width: 0;
   font-family: inherit;
   font-weight: 900;
+  color: var(--ink);
+  text-align: center;
   border: 3.5px solid var(--ink);
   border-radius: 18px;
-  box-shadow: 0 5px 0 var(--ink);
+  background: var(--cream);
   cursor: pointer;
   user-select: none;
-  transition: transform 120ms var(--ease-out), box-shadow 120ms var(--ease-out), filter 120ms ease;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  transition: transform var(--dur-press) var(--ease-out), opacity var(--dur-fast) ease;
 }
-
+.comic-btn::before,
+.comic-btn::after {
+  content: "";
+  position: absolute;
+  inset: -3.5px;
+  border-radius: inherit;
+  z-index: -1;
+}
+.comic-btn::before {
+  background: var(--ink);
+  transform: translateY(5px);
+}
+.comic-btn::after {
+  /* padding box only, so the ink border stays visible around the face */
+  inset: 0;
+  background: inherit;
+}
 .comic-btn:active:not(:disabled) {
   transform: translateY(4px);
-  box-shadow: 0 1px 0 var(--ink);
 }
-
 .comic-btn:disabled {
-  opacity: 0.55;
   cursor: not-allowed;
 }
+.comic-btn:disabled::before {
+  opacity: 0.35;
+}
+.comic-btn:disabled::after {
+  filter: saturate(0.4);
+  opacity: 0.75;
+}
+.comic-btn:disabled > * {
+  opacity: 0.6;
+}
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .comic-btn:hover:not(:disabled) {
     filter: brightness(1.05);
   }
 }
 
-/* Motion keyframes — transform & opacity only, never scale(0) */
+/* ---------- Keyframes: transform & opacity only, never scale(0) ---------- */
+
 @keyframes popIn {
   from {
     opacity: 0;
-    transform: translateY(12px) scale(0.93);
+    transform: translateY(14px) scale(0.94);
   }
   to {
     opacity: 1;
@@ -89,36 +182,63 @@ button {
   }
 }
 
-@keyframes floatUp {
-  0% {
+@keyframes popBig {
+  from {
     opacity: 0;
-    transform: translateY(24px) scale(0.94);
+    transform: scale(0.88);
   }
-  15% {
+  to {
     opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-  85% {
-    opacity: 1;
-    transform: translateY(-55px) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-85px) scale(0.96);
+    transform: scale(1);
   }
 }
 
-@keyframes gentleBob {
+@keyframes bobY {
   0%,
   100% {
     transform: translateY(0);
   }
   50% {
-    transform: translateY(-6px);
+    transform: translateY(-8px);
   }
 }
 
-@keyframes jitterBtn {
+@keyframes hop {
+  0%,
+  100% {
+    transform: translateY(0) scaleY(1);
+  }
+  18% {
+    transform: translateY(4px) scaleY(0.94);
+  }
+  55% {
+    transform: translateY(-30px) scaleY(1.04);
+  }
+  82% {
+    transform: translateY(2px) scaleY(0.97);
+  }
+}
+
+@keyframes shakeX {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0deg);
+  }
+  20% {
+    transform: translateX(-4px) rotate(-1.5deg);
+  }
+  40% {
+    transform: translateX(4px) rotate(1.5deg);
+  }
+  60% {
+    transform: translateX(-3px) rotate(-1deg);
+  }
+  80% {
+    transform: translateX(3px) rotate(1deg);
+  }
+}
+
+@keyframes jitter {
   0%,
   100% {
     transform: translate(0, 0) rotate(0deg);
@@ -131,187 +251,281 @@ button {
   }
 }
 
-@keyframes pulseUrgent {
+@keyframes urgentPulse {
   0%,
   100% {
     transform: scale(1);
   }
   50% {
-    transform: scale(1.06);
+    transform: scale(1.07);
   }
 }
 
-@keyframes cloudDriftSlow {
+@keyframes shoutFloat {
   0% {
-    transform: translateX(-14%);
+    opacity: 0;
+    transform: translateY(26px) scale(0.9);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0) scale(1.02);
+  }
+  18% {
+    transform: translateY(-6px) scale(1);
+  }
+  82% {
+    opacity: 1;
+    transform: translateY(-96px) scale(1);
   }
   100% {
-    transform: translateX(114%);
+    opacity: 0;
+    transform: translateY(-140px) scale(0.94);
   }
 }
 
 @keyframes bushPeek {
+  /* villain hides behind the illustrated bush, pops out, gloats, ducks back */
   0%,
-  18% {
-    transform: translate(-18px, 58px) rotate(-8deg) scale(0.94);
+  12% {
+    transform: translateY(72%) rotate(-6deg);
   }
-  32%,
-  66% {
-    transform: translate(12px, -16px) rotate(4deg) scale(1.02);
+  24%,
+  70% {
+    transform: translateY(0) rotate(3deg);
   }
-  80%,
+  86%,
   100% {
-    transform: translate(-18px, 58px) rotate(-8deg) scale(0.94);
+    transform: translateY(72%) rotate(-6deg);
   }
 }
 
-@keyframes paperFloat {
+@keyframes edgePeek {
+  /* same beat without the bush layer: he slips in from the screen edge, gloats, backs out */
+  0%,
+  10% {
+    transform: translateX(-135%) rotate(-5deg);
+  }
+  22%,
+  72% {
+    transform: translateX(0) rotate(3deg);
+  }
+  88%,
+  100% {
+    transform: translateX(-135%) rotate(-5deg);
+  }
+}
+
+@keyframes bubblePop {
   0% {
-    transform: translate(0, 0) rotate(-12deg);
     opacity: 0;
-  }
-  15% {
-    opacity: 0.95;
-  }
-  85% {
-    opacity: 0.95;
+    transform: translateY(10px) scale(0.92);
   }
   100% {
-    transform: translate(140px, 65px) rotate(24deg);
-    opacity: 0;
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
-@keyframes stampFloat {
-  0%,
-  100% {
-    transform: translateY(0) rotate(-10deg);
+@keyframes suckedIn {
+  /* eliminated colleague is yanked up, then spirals into the vortex's eye (origin = figure centre) */
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg) scale(1);
   }
-  50% {
-    transform: translateY(-14px) rotate(12deg);
+  16% {
+    opacity: 1;
+    transform: translate(0, -30px) rotate(-16deg) scale(1.1);
+  }
+  40% {
+    opacity: 1;
+    transform: translate(38px, 4px) rotate(170deg) scale(0.82);
+  }
+  68% {
+    opacity: 0.85;
+    transform: translate(-26px, -10px) rotate(580deg) scale(0.42);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(0, 0) rotate(1080deg) scale(0.04);
   }
 }
 
 @keyframes vortexSpin {
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
+  to {
     transform: rotate(360deg);
   }
 }
 
-@keyframes suckedIntoVortex {
-  0% {
-    transform: translate(0, 0) rotate(0deg) scale(1);
-    opacity: 1;
+@keyframes irisClose {
+  from {
+    clip-path: circle(85% at 50% 50%);
   }
-  30% {
-    transform: translate(0, -18px) rotate(-16deg) scale(1.08);
-    opacity: 1;
+  to {
+    clip-path: circle(0% at 50% 50%);
   }
-  100% {
-    transform: translate(0, 60px) rotate(720deg) scale(0.18);
+}
+@keyframes irisOpen {
+  from {
+    clip-path: circle(0% at 50% 50%);
+  }
+  to {
+    clip-path: circle(85% at 50% 50%);
+  }
+}
+@keyframes sceneIn {
+  from {
     opacity: 0;
+    transform: scale(1.03);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 
-@keyframes confettiFall {
-  0% {
-    transform: translateY(-10vh) rotate(0deg);
-    opacity: 1;
+@keyframes marqueeX {
+  from {
+    transform: translateX(0);
   }
-  90% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(108vh) rotate(540deg);
-    opacity: 0;
+  to {
+    transform: translateX(-50%);
   }
 }
+
+/* ---------- Utility classes ---------- */
 
 .anim-pop {
-  animation: popIn 260ms var(--ease-out) both;
+  animation: popIn var(--dur-base) var(--ease-out) both;
 }
-
+.anim-pop-back {
+  animation: popBig var(--dur-scene) var(--ease-back) both;
+}
 .anim-bob {
-  animation: gentleBob 2.4s var(--ease-in-out) infinite;
+  animation: bobY 2.4s var(--ease-in-out) infinite;
 }
-
-.anim-shout {
-  animation: floatUp 4.2s var(--ease-out) forwards;
+.anim-hop {
+  animation: hop 900ms var(--ease-out) 3;
 }
-
+.anim-shake {
+  animation: shakeX 420ms var(--ease-in-out) infinite;
+}
 .anim-jitter {
-  animation: jitterBtn 220ms linear infinite;
+  animation: jitter 210ms linear infinite;
 }
-
 .anim-urgent {
-  animation: pulseUrgent 650ms var(--ease-in-out) infinite;
+  animation: urgentPulse 620ms var(--ease-in-out) infinite;
 }
-
-.anim-cloud-1 {
-  animation: cloudDriftSlow 38s linear infinite;
+.anim-shout {
+  animation: shoutFloat 4.6s var(--ease-out) forwards;
 }
-
-.anim-cloud-2 {
-  animation: cloudDriftSlow 52s linear infinite;
-  animation-delay: -22s;
-}
-
-.anim-cloud-3 {
-  animation: cloudDriftSlow 44s linear infinite;
-  animation-delay: -11s;
-}
-
 .anim-bush-peek {
-  animation: bushPeek 4.6s var(--ease-in-out) infinite;
+  animation: bushPeek 5.2s var(--ease-in-out) infinite;
 }
-
-.anim-paper-1 {
-  animation: paperFloat 7s linear infinite;
+.anim-edge-peek {
+  animation: edgePeek 5.2s var(--ease-in-out) infinite;
 }
-
-.anim-paper-2 {
-  animation: paperFloat 9s linear infinite;
-  animation-delay: -3.5s;
+.anim-bubble {
+  animation: bubblePop 240ms var(--ease-back) both;
 }
-
-.anim-stamp {
-  animation: stampFloat 3.1s var(--ease-in-out) infinite;
-}
-
-.anim-vortex {
-  animation: vortexSpin 2.8s linear infinite;
-}
-
 .anim-sucked {
-  animation: suckedIntoVortex 2.2s var(--ease-in-out) 0.4s forwards;
+  animation: suckedIn 2.6s var(--ease-in-out) 700ms forwards;
+  transform-origin: 50% 60%;
+}
+.anim-vortex {
+  animation: vortexSpin 1.6s linear infinite;
+}
+.anim-scene {
+  animation: sceneIn var(--dur-scene) var(--ease-out) both;
 }
 
-.anim-confetti {
-  animation: confettiFall linear infinite;
+.iris {
+  position: absolute;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  background: var(--ink);
+}
+.iris-closing {
+  animation: irisClose 360ms var(--ease-in-out) both;
+}
+.iris-opening {
+  animation: irisOpen 460ms var(--ease-out) both;
 }
 
+/* Stagger helpers: 40–80ms steps so groups never enter all at once */
+.stagger > * {
+  animation: popIn var(--dur-base) var(--ease-out) both;
+}
+.stagger > *:nth-child(1) { animation-delay: 0ms; }
+.stagger > *:nth-child(2) { animation-delay: 50ms; }
+.stagger > *:nth-child(3) { animation-delay: 100ms; }
+.stagger > *:nth-child(4) { animation-delay: 150ms; }
+.stagger > *:nth-child(5) { animation-delay: 200ms; }
+.stagger > *:nth-child(6) { animation-delay: 250ms; }
+.stagger > *:nth-child(7) { animation-delay: 300ms; }
+.stagger > *:nth-child(8) { animation-delay: 350ms; }
+.stagger > *:nth-child(n + 9) { animation-delay: 400ms; }
+
+/* ---------- Reduced motion: fewer and gentler, not zero ---------- */
 @media (prefers-reduced-motion: reduce) {
   .anim-pop,
+  .anim-pop-back,
+  .anim-hop,
+  .anim-bubble,
+  .anim-scene {
+    animation-name: fadeOnly;
+    animation-duration: var(--dur-fast);
+    animation-timing-function: ease-out;
+  }
   .anim-bob,
-  .anim-shout,
+  .anim-shake,
   .anim-jitter,
   .anim-urgent,
-  .anim-cloud-1,
-  .anim-cloud-2,
-  .anim-cloud-3,
   .anim-bush-peek,
-  .anim-paper-1,
-  .anim-paper-2,
-  .anim-stamp,
-  .anim-vortex,
-  .anim-sucked,
-  .anim-confetti {
-    animation: none !important;
+  .anim-edge-peek,
+  .anim-vortex {
+    animation: none;
+  }
+  .anim-shout {
+    animation-name: fadeOnly;
+    animation-duration: var(--dur-fast);
+    animation-iteration-count: 1;
+    opacity: 1;
+  }
+  .anim-sucked {
+    animation-name: fadeOutOnly;
+    animation-duration: 600ms;
+    animation-timing-function: ease-out;
+  }
+  .iris-closing {
+    animation: fadeOnly 200ms ease-out both;
+  }
+  .iris-opening {
+    animation: fadeOutOnly 200ms ease-out both;
+  }
+  .stagger > * {
+    animation-name: fadeOnly;
+    animation-delay: 0ms;
   }
   .comic-btn {
-    transition: none !important;
+    transition: none;
+  }
+}
+
+@keyframes fadeOnly {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fadeOutOnly {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
   }
 }
