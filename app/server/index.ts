@@ -115,6 +115,8 @@ const state: GameState = {
   currentRound: null,
   roundMeta: null,
   deciderId: null,
+  activePlayerIds: [],
+  playerStatuses: {},
   target1Id: null,
   target2Id: null,
   timerLeft: 0,
@@ -145,7 +147,11 @@ function cancel(name: string) {
 }
 
 function clearRoundTimers() {
-  for (const name of ["tick", "auto", "botProgress", "botResolve"]) cancel(name);
+  for (const name of [...timers.keys()]) {
+    if (name === "tick" || name === "auto" || name === "botProgress" || name === "botResolve" || name.startsWith("botDone:")) {
+      cancel(name);
+    }
+  }
 }
 
 function broadcastState() {
@@ -167,32 +173,47 @@ function pickRoundRoles() {
   const alive = getAlivePlayers();
   if (alive.length === 0) return;
 
-  // Prefer a human who has not decided yet, then any human again (with fewer than four people in the
-  // room the bots must not take over — let alone decide the final round by a roll), then anyone who has
-  // not decided, then anyone alive. A rehearsal without a single human still runs on bots alone.
+  // Trap 2 colleagues when 4+ players are alive; trap only 1 when fewer than 4 are alive.
+  const trapCount = alive.length >= 4 ? 2 : 1;
+
+  // Pick trapped players from least-targeted so far. If there's only 1 human in the room (solo rehearsal),
+  // keep that human out of the trap so they always get to play the mini-game.
   const humans = alive.filter((p) => !p.isBot);
-  const humanPool = humans.filter((p) => !p.wasDecider);
-  const anyUnpicked = alive.filter((p) => !p.wasDecider);
-  const pool = humanPool.length > 0 ? humanPool : humans.length > 0 ? humans : anyUnpicked.length > 0 ? anyUnpicked : alive;
-
-  const decider = pool[Math.floor(Math.random() * pool.length)];
-  decider.wasDecider = true;
-  state.deciderId = decider.playerId;
-
-  // Trap the colleagues who have been in danger the least so far, shuffled inside each tier.
-  const others = alive.filter((p) => p.playerId !== decider.playerId);
-  others.sort((a, b) => {
+  const trapCandidates = [...alive].sort((a, b) => {
+    if (humans.length === 1) {
+      if (!a.isBot && b.isBot) return 1;
+      if (a.isBot && !b.isBot) return -1;
+    }
     const ta = timesTargeted.get(a.playerId) ?? 0;
     const tb = timesTargeted.get(b.playerId) ?? 0;
     if (ta !== tb) return ta - tb;
     return Math.random() - 0.5;
   });
-  const p1 = others[0] ?? decider;
-  const p2 = others[1] ?? p1;
+
+  const trapped = trapCandidates.slice(0, Math.min(trapCount, Math.max(1, alive.length - 1)));
+  const trappedIds = new Set(trapped.map((p) => p.playerId));
+
+  const p1 = trapped[0] ?? alive[0];
+  const p2 = trapped[1] ?? p1;
   state.target1Id = p1.playerId;
   state.target2Id = p2.playerId;
   timesTargeted.set(p1.playerId, (timesTargeted.get(p1.playerId) ?? 0) + 1);
-  timesTargeted.set(p2.playerId, (timesTargeted.get(p2.playerId) ?? 0) + 1);
+  if (p2.playerId !== p1.playerId) {
+    timesTargeted.set(p2.playerId, (timesTargeted.get(p2.playerId) ?? 0) + 1);
+  }
+
+  // Everyone else alive plays the mini-game simultaneously!
+  const active = alive.filter((p) => !trappedIds.has(p.playerId));
+  state.activePlayerIds = active.map((p) => p.playerId);
+  state.playerStatuses = {};
+  for (const p of active) {
+    p.wasDecider = true;
+    state.playerStatuses[p.playerId] = "playing";
+  }
+
+  // Keep deciderId pointing to the first active human (or first active player) for backwards compatibility
+  const lead = active.find((p) => !p.isBot) ?? active[0] ?? alive[0];
+  state.deciderId = lead?.playerId ?? null;
 }
 
 function startMapTransition(nextRound: RoundId) {
@@ -201,6 +222,8 @@ function startMapTransition(nextRound: RoundId) {
   state.currentRound = nextRound;
   state.roundMeta = null;
   state.lastOutcome = null;
+  state.activePlayerIds = [];
+  state.playerStatuses = {};
   state.paused = false;
   state.timerLeft = 0;
   state.timerTotal = 0;
@@ -224,20 +247,34 @@ function startRound(roundId: RoundId) {
   pickRoundRoles();
   broadcastState();
 
-  const decider = getPlayer(state.deciderId);
-  if (decider?.isBot) {
-    // Bots "play" on their own so the host can rehearse the whole show alone.
-    schedule("botProgress", botTick, 900);
-    const thinkMs = meta.durationSec * (520 + Math.random() * 260);
-    schedule(
-      "botResolve",
-      () => {
-        if (state.phase !== "round" || state.currentRound !== roundId) return;
-        const roll = Math.random();
-        resolveRound(roll < 0.6 ? "success" : roll < 0.82 ? "betrayal" : "fail");
-      },
-      thinkMs
-    );
+  const activePlayers = state.activePlayerIds.map((id) => getPlayer(id)).filter((p): p is PlayerState => Boolean(p));
+  const activeHumans = activePlayers.filter((p) => !p.isBot);
+  const activeBots = activePlayers.filter((p) => p.isBot);
+
+  if (activeBots.length > 0) {
+    if (activeHumans.length === 0) {
+      schedule("botProgress", botTick, 900);
+    }
+    // Each bot finishes its own mini-game after a natural delay so the Host TV checkmarks light up live
+    activeBots.forEach((bot, idx) => {
+      const delayMs = 3500 + idx * 1400 + Math.floor(Math.random() * 1800);
+      schedule(
+        `botDone:${bot.playerId}`,
+        () => {
+          if (state.phase !== "round" || state.currentRound !== roundId) return;
+          if (state.playerStatuses[bot.playerId] !== "playing") return;
+          state.playerStatuses[bot.playerId] = "done";
+          bot.stats.savedCount += 1;
+          const allDone = state.activePlayerIds.every((id) => state.playerStatuses[id] === "done");
+          if (allDone) {
+            resolveRound("success", bot.playerId);
+          } else {
+            broadcastState();
+          }
+        },
+        Math.min(delayMs, (meta.durationSec - 3) * 1000)
+      );
+    });
   }
 
   schedule("tick", tickSecond, 1000);
@@ -302,12 +339,12 @@ function eliminate(player: PlayerState | undefined, roundId: RoundId, reason: st
   player.eliminatedReason = reason;
 }
 
-function resolveRound(result: RoundResult) {
+function resolveRound(result: RoundResult, actorId?: string) {
   if (state.phase !== "round" || !state.currentRound) return;
   clearRoundTimers();
 
   const roundId = state.currentRound;
-  const decider = getPlayer(state.deciderId);
+  const decider = getPlayer(actorId ?? state.deciderId);
   const p1 = getPlayer(state.target1Id);
   const p2 = getPlayer(state.target2Id);
 
@@ -315,24 +352,34 @@ function resolveRound(result: RoundResult) {
   let headline = "";
   let description = "";
 
-  const d = decider?.shortName ?? "Герой";
+  const d = decider?.shortName ?? "Команда";
   const n1 = p1?.shortName ?? "Коллега";
   const n2 = p2?.shortName ?? n1;
+  const savedNames = p2 && p2.playerId !== p1?.playerId ? `${n1} и ${n2}` : n1;
+  const multi = state.activePlayerIds.length > 1;
 
   if (result === "success") {
-    if (decider) decider.stats.savedCount += 1;
+    if (!actorId && decider) decider.stats.savedCount += 1;
     if (roundId === 1) {
       headline = "ВСЕ СОЗВОНЫ ОТКЛОНЕНЫ!";
-      description = `${d} ${did(decider, "поймал", "поймала")} убегающий синий крестик! ${n1} и ${n2} вырвались из календаря!`;
+      description = multi
+        ? `Вся команда справилась и поймала убегающий крестик! ${savedNames} вырвались из календаря!`
+        : `${d} ${did(decider, "поймал", "поймала")} убегающий синий крестик! ${savedNames} на свободе!`;
     } else if (roundId === 2) {
       headline = "ВЫ ТОЧНО НЕ НЕЙРОСЕТЬ!";
-      description = `${d} ${did(decider, "прошёл", "прошла")} капчу ФГИС ТП — весь прод держится на костылях, и команда идёт дальше!`;
+      description = multi
+        ? `Вся команда прошла капчу ФГИС ТП — прод держится на костылях, ${savedNames} спасены!`
+        : `${d} ${did(decider, "прошёл", "прошла")} капчу ФГИС ТП — команда идёт дальше!`;
     } else if (roundId === 3) {
       headline = "СТАБИЛЬНОСТЬ 13 — БАЗА СПАСЕНА!";
-      description = `${d} ${did(decider, "остановил", "остановила")} DROP DATABASE в последнюю секунду! Вперёд, к логову Муляжа!`;
+      description = multi
+        ? `Все игроки выставили ровно 13 и остановили DROP DATABASE! Вперёд, к логову Муляжа!`
+        : `${d} ${did(decider, "остановил", "остановила")} DROP DATABASE в последнюю секунду!`;
     } else {
       headline = "АКТЫ ФГИС ТП СПАСЕНЫ!";
-      description = `${d} ${did(decider, "долетел", "долетела")} до конца 47-го тома и ${did(decider, "выхватил", "выхватила")} акты прямо из рук Мистера Муляжа!`;
+      description = multi
+        ? `Вся команда доскроллила 47-й том ИБ и выхватила акты прямо из рук Мистера Муляжа!`
+        : `${d} ${did(decider, "долетел", "долетела")} до конца 47-го тома и ${did(decider, "выхватил", "выхватила")} акты!`;
     }
   } else if (result === "betrayal") {
     if (decider) decider.stats.betrayedCount += 1;
@@ -493,6 +540,8 @@ function resetGame(keepPlayers = true) {
   state.currentRound = null;
   state.roundMeta = null;
   state.deciderId = null;
+  state.activePlayerIds = [];
+  state.playerStatuses = {};
   state.target1Id = null;
   state.target2Id = null;
   state.timerLeft = 0;
@@ -610,6 +659,12 @@ io.on("connection", (socket) => {
           if (state.deciderId === taken.playerId) state.deciderId = fresh.playerId;
           if (state.target1Id === taken.playerId) state.target1Id = fresh.playerId;
           if (state.target2Id === taken.playerId) state.target2Id = fresh.playerId;
+          if (state.activePlayerIds.includes(taken.playerId)) {
+            state.activePlayerIds = state.activePlayerIds.map((id) => (id === taken.playerId ? fresh.playerId : id));
+            const st = state.playerStatuses[taken.playerId];
+            delete state.playerStatuses[taken.playerId];
+            state.playerStatuses[fresh.playerId] = st ?? "playing";
+          }
           bindPlayer(fresh);
           broadcastState();
           ack?.({ ok: true, player: fresh });
@@ -644,24 +699,45 @@ io.on("connection", (socket) => {
     }
   });
 
-  // Live progress updates from the decider so the Host TV mirrors the mini-game in real time
+  // Live progress updates from any active player so the Host TV mirrors activity in real time
   socket.on("round:progress", (patch: Record<string, unknown>) => {
     const pid = socketToPlayer.get(socket.id);
-    if (state.phase !== "round" || state.paused || pid !== state.deciderId || !state.currentRound) return;
+    if (state.phase !== "round" || state.paused || !pid || !state.activePlayerIds.includes(pid) || !state.currentRound) return;
+    if (state.playerStatuses[pid] !== "playing") return;
     if (!patch || typeof patch !== "object") return;
     state.liveProgress = sanitizeProgress(patch, state.liveProgress, state.currentRound);
     broadcastState();
   });
 
-  // Decider submits the round result
+  // Any active player submits their mini-game result; team wins only when EVERYONE finishes!
   socket.on("round:resolve", (payload: { result: RoundResult }) => {
     const pid = socketToPlayer.get(socket.id);
-    if (state.phase !== "round" || pid !== state.deciderId) return;
+    if (state.phase !== "round" || !pid || !state.activePlayerIds.includes(pid)) return;
+    if (state.playerStatuses[pid] !== "playing") return;
     const result = payload?.result;
     if (result !== "success" && result !== "fail" && result !== "betrayal") return;
-    // A captcha "success" is only honoured when the picked tiles really solve it.
-    if (result === "success" && state.currentRound === 2 && !isCaptchaValid(state.liveProgress.r2Selected)) return;
-    resolveRound(result);
+
+    if (result === "betrayal") {
+      resolveRound("betrayal", pid);
+      return;
+    }
+
+    if (result === "fail") {
+      state.playerStatuses[pid] = "failed";
+      resolveRound("fail", pid);
+      return;
+    }
+
+    // Co-op success: mark this player done; win only when ALL active players succeed!
+    state.playerStatuses[pid] = "done";
+    const actor = getPlayer(pid);
+    if (actor) actor.stats.savedCount += 1;
+    const allDone = state.activePlayerIds.every((id) => state.playerStatuses[id] === "done");
+    if (allDone) {
+      resolveRound("success", pid);
+    } else {
+      broadcastState();
+    }
   });
 
   // Eliminated players and the audience shout onto the big screen

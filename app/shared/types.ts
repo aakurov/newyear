@@ -121,12 +121,18 @@ export interface RoundLiveProgress {
   r4Traps: number;
 }
 
+export type ActiveRoundStatus = "playing" | "done" | "failed";
+
 export interface GameState {
   phase: GamePhase;
   paused: boolean;
   currentRound: RoundId | null;
   roundMeta: RoundMeta | null;
   deciderId: string | null;
+  /** All alive players playing the mini-game simultaneously (everyone except the trapped colleagues). */
+  activePlayerIds: string[];
+  /** Per-player completion status for the current round. */
+  playerStatuses: Record<string, ActiveRoundStatus>;
   target1Id: string | null;
   target2Id: string | null;
   timerLeft: number;

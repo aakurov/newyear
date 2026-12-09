@@ -9,11 +9,11 @@ import { NamePill, Sprite, liveClass } from "../../components/Sprite";
 import { Dialogue, Bubble } from "../../components/Dialogue";
 import { LOBBY_BG } from "./LobbyScene";
 
-const TRAP_X = [340, 560];
+const TRAP_X = [250, 465];
 /** Ground line for everyone standing in this scene (stage px from the top). */
 const FEET_Y = 770;
-const TRAP_H = 450;
-const DECIDER = { x: 1650, h: 480 };
+const TRAP_H = 445;
+const MULYAZH = { x: 960, h: 465 };
 /** Same line, measured from the bottom edge the way `Sprite` positions its feet. */
 const GROUND = STAGE_H - FEET_Y;
 /** Name tags sit just under the feet and stop right above the dialogue bar. */
@@ -182,16 +182,19 @@ interface RoundProps {
   state: GameState;
 }
 
-/** One IT round: trapped colleagues (live panic sprites), the decider, live telemetry and Nikita's prompts. */
+/** One IT round: trapped colleagues (1-2 on the line), full-body animated Mr. Mulyazh, live team progress, and Skippy helper. */
 export default function RoundScene({ state }: RoundProps) {
   const round = (state.currentRound ?? 1) as RoundId;
   const meta = ROUNDS[round];
-  const decider = state.players.find((p) => p.playerId === state.deciderId);
   const p1 = state.players.find((p) => p.playerId === state.target1Id);
   const p2 = state.players.find((p) => p.playerId === state.target2Id);
   const trapped = p2 && p2.playerId !== p1?.playerId ? [p1, p2] : [p1];
+  const activePlayers = (state.activePlayerIds ?? [])
+    .map((id) => state.players.find((p) => p.playerId === id))
+    .filter((p): p is PlayerState => Boolean(p));
+  const doneCount = activePlayers.filter((p) => state.playerStatuses?.[p.playerId] === "done").length;
   const low = state.timerLeft <= 5;
-  const deciderLost = Boolean(decider && !decider.isBot && !decider.connected);
+  const mulyazhPose = round === 4 ? "steal" : round === 1 ? "smug" : "trap";
 
   return (
     <div style={{ position: "absolute", inset: 0 }}>
@@ -214,44 +217,118 @@ export default function RoundScene({ state }: RoundProps) {
         {state.paused ? "ПАУЗА" : `⏱ 0:${String(state.timerLeft).padStart(2, "0")}`}
       </div>
 
-      {/* Trapped colleagues — positioned straight on the stage: an animated wrapper would
-          become their containing block and drag them off the ground line. */}
-      <Plate color="#FCA5A5" left={60} top={150}>🚨 В ЛОВУШКЕ МУЛЯЖА</Plate>
+      {/* Left: Trapped colleagues (1 or 2 on the line!) */}
+      <Plate color="#FCA5A5" left={60} top={146}>🚨 НА КОНУ (В ЛОВУШКЕ)</Plate>
       <TrapProps round={round} />
       {trapped.map((p, i) =>
         p ? (
           <Fragment key={p.playerId}>
-            <Sprite id={p.characterId} pose="panic" height={TRAP_H} alt={p.shortName} x={TRAP_X[i]} bottom={GROUND} className={liveClass(p.characterId, "panic", "anim-shake")} delay={i * 230} style={{ zIndex: 5 }} />
-            <div style={{ position: "absolute", left: TRAP_X[i] - 110, top: NAME_TOP, width: 220, textAlign: "center", zIndex: 16 }}>
+            <Sprite
+              id={p.characterId}
+              pose="panic"
+              height={TRAP_H}
+              alt={p.shortName}
+              x={trapped.length === 1 ? 355 : TRAP_X[i]}
+              bottom={GROUND}
+              className={liveClass(p.characterId, "panic", "anim-shake")}
+              delay={i * 230}
+              style={{ zIndex: 5 }}
+            />
+            <div style={{ position: "absolute", left: (trapped.length === 1 ? 355 : TRAP_X[i]) - 110, top: NAME_TOP, width: 220, textAlign: "center", zIndex: 16 }}>
               <NamePill>{p.shortName}</NamePill>
             </div>
           </Fragment>
         ) : null
       )}
 
-      {/* Decider */}
-      <Plate color="#FEF08A" left={1390} top={150}>⚡ РЕШАЛА РАУНДА</Plate>
-      {decider && (
-        <>
-          <Sprite id={decider.characterId} pose="solve" height={DECIDER.h} alt={decider.shortName} x={DECIDER.x} bottom={GROUND} className="anim-pop" />
-          <div style={{ position: "absolute", left: DECIDER.x - 120, top: NAME_TOP, width: 240, textAlign: "center", zIndex: 16 }}>
-            <NamePill color="#FEF08A">{decider.shortName}</NamePill>
-          </div>
-          {/* Thought bubble over the decider's head, clear of the plate and the timer */}
-          <div style={{ position: "absolute", left: DECIDER.x - 250, top: 204, width: 500, display: "flex", justifyContent: "center", zIndex: 16, pointerEvents: "none" }}>
-            <Bubble tailAt="bottom" tone={deciderLost ? "#FCA5A5" : "#FFFBF2"} style={{ fontSize: 22, padding: "10px 22px" }}>
-              {deciderLost ? "Решала не на связи… 😱" : "Смотри в телефон! 📱"}
-            </Bubble>
-          </div>
-        </>
-      )}
+      {/* Center: FULL-BODY ANIMATED MR. MULYAZH taunting the team in every quest! */}
+      <div style={{ position: "absolute", left: MULYAZH.x - 270, top: 158, width: 540, display: "flex", justifyContent: "center", zIndex: 16, pointerEvents: "none" }}>
+        <Bubble tailAt="bottom" tone="#F3E8FF" color="#5B21B6" style={{ fontSize: 21, padding: "12px 22px", textAlign: "center" }}>
+          😈 «{meta.mulyazhTaunt}»
+        </Bubble>
+      </div>
+      <Sprite
+        id="mulyazh"
+        pose={mulyazhPose}
+        height={MULYAZH.h}
+        alt="Мистер Муляж"
+        x={MULYAZH.x}
+        bottom={GROUND}
+        className="anim-pop"
+        style={{ zIndex: 11 }}
+      />
+      <div style={{ position: "absolute", left: MULYAZH.x - 140, top: NAME_TOP, width: 280, textAlign: "center", zIndex: 16 }}>
+        <NamePill color="#E9D5FF">МИСТЕР МУЛЯЖ</NamePill>
+      </div>
 
-      {/* Mulyazh taunt + live telemetry from the decider's phone */}
-      <div className="comic-card anim-pop" style={{ position: "absolute", left: 730, top: 140, width: 560, padding: 18, display: "flex", flexDirection: "column", alignItems: "center", gap: 14, zIndex: 13 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 14, alignSelf: "stretch" }}>
-          <Portrait id="mulyazh" size={66} accent="#7C3AED" />
-          <div style={{ fontSize: 20, fontWeight: 900, lineHeight: 1.25, color: "#6D28D9" }}>«{meta.mulyazhTaunt}»</div>
+      {/* Right: Co-op Team Progress Board (everyone else playing simultaneously!) */}
+      <div className="comic-card anim-pop" style={{ position: "absolute", right: 60, top: 146, width: 580, padding: 20, display: "flex", flexDirection: "column", gap: 14, zIndex: 13 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <span style={{ fontSize: 23, fontWeight: 1000, color: "#1E2430" }}>⚡ КОМАНДА РЕШАЕТ:</span>
+          <span
+            style={{
+              background: doneCount === activePlayers.length && activePlayers.length > 0 ? "#86EFAC" : "#FEF08A",
+              border: "3px solid var(--ink)",
+              borderRadius: 999,
+              padding: "3px 16px",
+              fontSize: 24,
+              fontWeight: 1000
+            }}
+          >
+            {doneCount} / {activePlayers.length}
+          </span>
         </div>
+
+        {/* Live status grid of every active player */}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
+          {activePlayers.map((p) => {
+            const st = state.playerStatuses?.[p.playerId] ?? "playing";
+            const done = st === "done";
+            const failed = st === "failed";
+            const lost = !p.isBot && !p.connected;
+            return (
+              <div
+                key={p.playerId}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: 4,
+                  padding: "8px 6px",
+                  borderRadius: 16,
+                  border: "3px solid var(--ink)",
+                  background: done ? "#DCFCE7" : failed ? "#FEE2E2" : lost ? "#E2E8F0" : "#FFFBF2",
+                  transition: "background 180ms var(--ease-out)"
+                }}
+              >
+                <div style={{ position: "relative" }}>
+                  <Portrait id={p.characterId} size={62} highlight={done} />
+                  <span
+                    style={{
+                      position: "absolute",
+                      right: -6,
+                      bottom: -4,
+                      width: 28,
+                      height: 28,
+                      borderRadius: "50%",
+                      border: "2.5px solid var(--ink)",
+                      background: done ? "#22C55E" : failed ? "#EF4444" : "#FDE047",
+                      color: done || failed ? "#fff" : "#1E2430",
+                      display: "grid",
+                      placeItems: "center",
+                      fontSize: 15,
+                      fontWeight: 1000
+                    }}
+                  >
+                    {done ? "✓" : failed ? "✕" : "…"}
+                  </span>
+                </div>
+                <div style={{ fontSize: 15, fontWeight: 1000, lineHeight: 1.1, textAlign: "center" }}>{p.shortName}</div>
+              </div>
+            );
+          })}
+        </div>
+
         <Telemetry round={round} lp={state.liveProgress} />
       </div>
 

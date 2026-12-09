@@ -108,7 +108,9 @@ export default function PlayerScreen() {
     join(saved);
   }, [connected, isLobby, me, joining, join]);
 
-  const fillsScreen = Boolean(me && phase === "round" && state?.deciderId === playerId && state.currentRound === 4);
+  const isActivePlayer = Boolean(me && phase === "round" && (state?.activePlayerIds ?? []).includes(playerId));
+  const myRoundStatus = state?.playerStatuses?.[playerId] ?? "playing";
+  const fillsScreen = Boolean(isActivePlayer && myRoundStatus === "playing" && state?.currentRound === 4);
 
   if (!state) {
     return (
@@ -194,11 +196,13 @@ export default function PlayerScreen() {
             )}
 
             {phase === "round" && state.roundMeta && (
-              state.deciderId === playerId ? (
+              isActivePlayer && myRoundStatus === "playing" ? (
                 <div style={{ width: "100%", display: "flex", flexDirection: "column", alignItems: "center", gap: 10, ...(fillsScreen ? { flex: "1 1 auto", minHeight: 0 } : {}) }}>
                   <DeciderGame state={state} playerId={playerId} fillsScreen={fillsScreen} />
                   {state.paused && <PauseOverlay />}
                 </div>
+              ) : isActivePlayer && myRoundStatus === "done" ? (
+                <DoneWaiting state={state} onShout={shout} />
               ) : (
                 <RoundSpectator state={state} playerId={playerId} onShout={shout} />
               )
@@ -245,16 +249,20 @@ function DeciderGame({ state, playerId, fillsScreen }: { state: GameState; playe
   const meta = state.roundMeta!;
   const round = state.currentRound ?? 1;
 
+  const singleTrap = !p2 || p2.playerId === p1?.playerId;
+  const activeCount = state.activePlayerIds?.length ?? 1;
+  const doneCount = (state.activePlayerIds ?? []).filter((id) => state.playerStatuses?.[id] === "done").length;
+
   return (
     <>
       <div className="comic-card anim-pop" style={{ width: "100%", padding: "10px 14px", background: "#FEF9C3", display: "flex", alignItems: "center", gap: 12 }}>
         <div style={{ fontSize: 34, lineHeight: 1 }}>⚡</div>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 16, fontWeight: 1000, lineHeight: 1.15 }}>
-            Раунд {round}/4: {meta.title}
+            Раунд {round}/4: {meta.title} {activeCount > 1 ? `(${doneCount}/${activeCount})` : ""}
           </div>
           <div style={{ fontSize: 13, fontWeight: 800, color: "#475569", lineHeight: 1.25, marginTop: 2 }}>
-            Ты — Решала! Спаси {names.p1Acc} и {names.p2Acc}, пока таймер не сгорел.
+            Спаси {singleTrap ? names.p1Acc : `${names.p1Acc} и ${names.p2Acc}`}! {activeCount > 1 ? "Победа, когда справятся все!" : "Пока таймер не сгорел!"}
           </div>
         </div>
       </div>
@@ -264,6 +272,23 @@ function DeciderGame({ state, playerId, fillsScreen }: { state: GameState; playe
         {round === 3 && <Round3Calculator {...names} onResolve={resolve} timerLeft={state.timerLeft} timerTotal={state.timerTotal} />}
         {round === 4 && <Round4Docs {...names} onResolve={resolve} fillsScreen={fillsScreen} />}
       </div>
+    </>
+  );
+}
+
+function DoneWaiting({ state, onShout }: { state: GameState; onShout: (t: string) => void }) {
+  const total = state.activePlayerIds?.length ?? 1;
+  const done = (state.activePlayerIds ?? []).filter((id) => state.playerStatuses?.[id] === "done").length;
+  return (
+    <>
+      <div className="comic-card anim-pop" style={{ ...cardStyle, background: "#DCFCE7" }}>
+        <div style={{ fontSize: 42, lineHeight: 1 }}>✅</div>
+        <div style={{ fontSize: 22, fontWeight: 1000, marginTop: 6, color: "#15803D" }}>Ты справился!</div>
+        <div style={{ fontSize: 15, fontWeight: 900, color: "#334155", marginTop: 4 }}>
+          Ждём остальных коллег: {done} из {total} готово
+        </div>
+      </div>
+      <ShoutGrid onShout={onShout} title="Подгоняй остальных на общем экране!" />
     </>
   );
 }
