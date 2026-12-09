@@ -67,10 +67,11 @@ export default function Round2Captcha({ p1Acc, onResolve }: GameProps) {
               className={`comic-btn ${on ? "anim-pop-back" : ""}`}
               aria-pressed={on}
               onClick={() => toggle(t.id)}
-              style={{ flexDirection: "column", gap: 4, padding: "10px 4px", minHeight: 96, background: on ? "#FEF08A" : "#fff", borderColor: on ? "#EA580C" : "#1E2430" }}
+              style={{ flexDirection: "column", gap: 4, padding: "10px 2px", minHeight: 96, background: on ? "#FEF08A" : "#fff", borderColor: on ? "#EA580C" : "#1E2430" }}
             >
               <span style={{ fontSize: 32, lineHeight: 1 }}>{t.emoji}</span>
-              <span style={{ fontSize: 12, fontWeight: 1000, lineHeight: 1.15, overflowWrap: "anywhere" }}>{t.label}</span>
+              {/* 11.5px keeps the longest label («финал_2.docx», 86 px at 12px) on one line even on a 375 px phone */}
+              <span style={{ fontSize: 11.5, fontWeight: 1000, lineHeight: 1.15, overflowWrap: "anywhere" }}>{t.label}</span>
               {on && <span style={{ position: "absolute", right: -8, top: -8, width: 28, height: 28, borderRadius: "50%", background: "#EA580C", color: "#fff", border: "3px solid var(--ink)", display: "grid", placeItems: "center", fontSize: 15, fontWeight: 1000 }}>✓</span>}
             </button>
           );
