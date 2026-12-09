@@ -1,26 +1,69 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { GameState } from "../../shared/types";
-import { hasAnim, hasBg } from "../../shared/artManifest";
 import { socket, useGameState } from "../lib/socket";
 import { useReducedMotion } from "../lib/hooks";
-import { sfxChime, sfxFail, sfxPop, sfxSuck, sfxSuccess, sfxTick, sfxWhoosh } from "../lib/sfx";
+import { setSfxMuted, sfxChime, sfxFail, sfxPop, sfxSuck, sfxSuccess, sfxTick, sfxWhoosh } from "../lib/sfx";
 import Stage from "../components/Stage";
 import HostPanel from "../components/HostPanel";
+import { AlertIcon } from "../components/icons";
+import { INK, Panel } from "../components/ui";
 import { Iris, ShoutLayer } from "../components/Fx";
-import LobbyScene, { LOBBY_BG } from "./host/LobbyScene";
+import LobbyScene from "./host/LobbyScene";
 import IntroScene from "./host/IntroScene";
-import MapScene from "./host/MapScene";
+import RouteScene from "./host/RouteScene";
 import RoundScene from "./host/RoundScene";
 import OutcomeScene from "./host/OutcomeScene";
+import ResultsScene from "./host/ResultsScene";
 import FinaleScene from "./host/FinaleScene";
+import AwardsScene from "./host/AwardsScene";
 
 const IRIS_CLOSE_MS = 360;
 const IRIS_OPEN_MS = 460;
 
-interface View {
-  key: string;
-  phase: GameState["phase"];
-}
+/** What the TV has to show first: the lobby art, then everything the first round needs. */
+const PRELOAD_FIRST = [
+  "/assets/bg/valley.webp",
+  "/assets/art/title-logo.webp",
+  "/assets/art/bush-left.webp",
+  "/assets/art/bush-right.webp",
+  "/assets/art/skippy.webp",
+  "/assets/sprites/mulyazh_peek_folder.webp",
+  "/assets/sprites/mulyazh_peek.webp",
+  "/assets/sprites/mulyazh_peek_left.webp",
+  "/assets/sprites/mulyazh_jump.webp",
+  "/assets/sprites/nikita_holds.webp",
+  "/assets/anim/nikita_idle.webp",
+  "/assets/anim/nikita_panic.webp",
+  "/assets/anim/mulyazh_smug.webp"
+];
+const PRELOAD_LATER = [
+  "/assets/bg/r1.webp",
+  "/assets/bg/r2.webp",
+  "/assets/bg/r3.webp",
+  "/assets/bg/r4.webp",
+  "/assets/art/trap-calendar.webp",
+  "/assets/art/trap-cage.webp",
+  "/assets/art/trap-server.webp",
+  "/assets/art/trap-archive.webp",
+  "/assets/art/acts-folder.webp",
+  "/assets/art/fly-calendar-a.webp",
+  "/assets/art/fly-bell-a.webp",
+  "/assets/art/fly-calendar-b.webp",
+  "/assets/art/fly-bell-b.webp",
+  "/assets/anim/mulyazh_press.webp",
+  "/assets/anim/mulyazh_docs.webp",
+  "/assets/anim/mulyazh_caught.webp"
+];
+
+const warm = (urls: string[], seen: Set<string>) => {
+  for (const u of urls) {
+    if (seen.has(u)) continue;
+    seen.add(u);
+    const img = new Image();
+    img.decoding = "async";
+    img.src = u;
+  }
+};
 
 const sceneKey = (s: GameState) => `${s.phase}:${s.currentRound ?? ""}`;
 
@@ -28,10 +71,10 @@ export default function HostScreen() {
   const { state } = useGameState();
   const reduced = useReducedMotion();
   const [qr, setQr] = useState<{ url: string; dataUrl: string } | null>(null);
-  const [muted, setMuted] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
 
   // ---- Iris wipe between phases: the old scene stays on screen until the circle has closed ----
-  const [view, setView] = useState<View | null>(null);
+  const [view, setView] = useState<{ key: string; phase: GameState["phase"] } | null>(null);
   const [frozen, setFrozen] = useState<GameState | null>(null);
   const [iris, setIris] = useState<"closing" | "opening" | null>(null);
   const lastState = useRef<GameState | null>(null);
@@ -44,14 +87,9 @@ export default function HostScreen() {
     if (!state) return;
     const nextKey = sceneKey(state);
     if (viewKey.current === nextKey) return; // same scene: live data (timer, shouts, progress) flows through
-
-    const swapTo = (target: GameState) => {
-      viewKey.current = sceneKey(target);
-      setView({ key: sceneKey(target), phase: target.phase });
-    };
-
     if (viewKey.current === null || reduced) {
-      swapTo(state);
+      viewKey.current = nextKey;
+      setView({ key: nextKey, phase: state.phase });
       return;
     }
     if (wiping.current) return; // a wipe is running; it lands on the latest state by itself
@@ -60,7 +98,9 @@ export default function HostScreen() {
     setFrozen(previous);
     setIris("closing");
     window.setTimeout(() => {
-      swapTo(lastState.current ?? state);
+      const target = lastState.current ?? state;
+      viewKey.current = sceneKey(target);
+      setView({ key: sceneKey(target), phase: target.phase });
       setFrozen(null);
       setIris("opening");
       window.setTimeout(() => {
@@ -70,12 +110,10 @@ export default function HostScreen() {
     }, IRIS_CLOSE_MS);
   }, [state, reduced]);
 
-  // ---- QR code ----
+  // ---- QR code: the server decides the address (the host's tunnel link, or wherever this page was opened) ----
   const joinUrl = state?.joinUrl ?? null;
   useEffect(() => {
-    if (joinUrl === null) return;
     let alive = true;
-    // The server decides the address: the host's tunnel link, or wherever this page was opened from.
     fetch("/api/qr")
       .then((r) => r.json())
       .then((d) => {
@@ -87,60 +125,40 @@ export default function HostScreen() {
     };
   }, [joinUrl]);
 
-  // ---- Warm the cache once per asset for what the show needs next ----
+  // ---- Warm the cache: the lobby art at once, each colleague's loops as they take a seat ----
   const seen = useRef<Set<string>>(new Set());
   const phase = state?.phase;
-  const currentRound = state?.currentRound;
-  const playerIds = state ? state.players.map((p) => p.characterId).join(",") : "";
+  const characters = state ? state.players.map((p) => p.characterId).join(",") : "";
   useEffect(() => {
-    const urls: string[] = [LOBBY_BG, "/assets/portraits/nikita.webp", "/assets/portraits/mulyazh.webp"].filter(
-      (u): u is string => Boolean(u)
-    );
-    const anim = (id: string, pose: string) => {
-      if (hasAnim(id, pose)) urls.push(`/assets/anim/${id}_${pose}.webp`);
-    };
-    anim("nikita", "idle");
-    anim("nikita", "panic");
-    anim("nikita", "solve");
-    anim("nikita", "victory");
-    anim("mulyazh", "steal");
-    anim("mulyazh", "caught");
-    anim("vortex", "spin");
-    if (phase === "intro" || phase === "map" || phase === "round") {
-      for (const n of [1, 2, 3, 4]) if (hasBg(`r${n}.jpg`)) urls.push(`/assets/bg/r${n}.jpg`);
-      if (hasBg("map.jpg")) urls.push("/assets/bg/map.jpg");
+    if (!state) return;
+    if (phase === "lobby" || phase === "intro" || phase === "route") warm(PRELOAD_FIRST, seen.current);
+    // The round art is heavier: start it once the room is filling.
+    if (state.players.length > 0 || phase !== "lobby") warm(PRELOAD_LATER, seen.current);
+    for (const p of state.players) {
+      warm(["panic", "victory", "idle"].map((pose) => `/assets/anim/${p.characterId}_${pose}.webp`), seen.current);
+      warm([p.portraitUrl], seen.current);
     }
-    if (phase === "round" || phase === "outcome") {
-      for (const id of playerIds.split(",").filter(Boolean)) {
-        anim(id, "panic");
-        anim(id, "solve");
-        anim(id, "victory");
-      }
-    }
-    for (const u of urls) {
-      if (seen.current.has(u)) continue;
-      seen.current.add(u);
-      const img = new Image();
-      img.decoding = "async";
-      img.src = u;
-    }
-  }, [phase, currentRound, playerIds]);
+  }, [phase, characters, state]);
 
-  // ---- Sound cues (no sound until the host's first click: browsers require a gesture) ----
-  const mutedRef = useRef(muted);
-  mutedRef.current = muted;
-  const prev = useRef<{ phase: string; step: number; players: number; timer: number } | null>(null);
+  // ---- Sound cues (none until the first click: browsers require a gesture; the host can mute them) ----
+  const muted = state?.hostMuted ?? false;
+  useEffect(() => setSfxMuted(muted), [muted]);
+  const prev = useRef<{ phase: string; step: number; players: number; timer: number; statuses: string } | null>(null);
   useEffect(() => {
     if (!state) return;
     const p = prev.current;
-    const now = { phase: state.phase, step: state.introStep, players: state.players.length, timer: state.timerLeft };
+    const now = {
+      phase: state.phase,
+      step: state.introStep,
+      players: state.players.length,
+      timer: state.timerLeft,
+      statuses: Object.values(state.playerStatuses).join()
+    };
     prev.current = now;
-    if (mutedRef.current || !p) return;
+    if (muted || !p) return;
     if (p.phase !== now.phase) {
       if (now.phase === "outcome") {
-        const type = state.lastOutcome?.type;
-        if (type === "success") sfxSuccess();
-        else if (type === "betrayal") sfxFail();
+        if (state.lastOutcome?.type === "success") sfxSuccess();
         else {
           sfxSuck();
           sfxFail();
@@ -148,17 +166,21 @@ export default function HostScreen() {
       } else if (now.phase === "finale") {
         sfxSuccess();
         sfxChime();
-      } else if (now.phase === "map") sfxWhoosh();
+      } else if (now.phase === "route") sfxWhoosh();
       else if (now.phase === "round") sfxPop();
       else if (now.phase === "lobby") sfxChime();
     }
     if (p.step !== now.step) sfxPop();
     if (now.phase === "lobby" && now.players > p.players) sfxChime();
+    // Someone just closed a task, and the whole team is through
+    if (now.phase === "round" && now.statuses !== p.statuses) sfxPop();
     if (now.phase === "round" && now.timer !== p.timer && now.timer <= 5 && now.timer > 0 && !state.paused) sfxTick();
-  }, [state]);
+  }, [state, muted]);
 
   // ---- Host hotkeys ----
   const next = useCallback(() => socket.emit("host:nextStep"), []);
+  const togglePanel = useCallback(() => setPanelOpen((o) => !o), []);
+  const closePanel = useCallback(() => setPanelOpen(false), []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
@@ -166,7 +188,7 @@ export default function HostScreen() {
       const s = lastState.current;
       if (!s) return;
       const key = e.key.toLowerCase();
-      if (e.code === "Space" && (s.phase === "intro" || s.phase === "map" || s.phase === "outcome")) {
+      if (e.code === "Space" && (s.phase === "intro" || s.phase === "route" || s.phase === "outcome" || s.phase === "results" || s.phase === "finale")) {
         e.preventDefault();
         next();
       } else if ((key === "p" || key === "з") && s.phase === "round") {
@@ -174,17 +196,20 @@ export default function HostScreen() {
       } else if ((key === "s" || key === "ы") && s.phase === "round") {
         socket.emit("host:skipTimer");
       } else if (key === "m" || key === "ь") {
-        setMuted((m) => !m);
-      } else if ((key === "r" || key === "к") && s.phase === "finale") {
+        socket.emit("host:setMuted", !s.hostMuted);
+      } else if ((key === "r" || key === "к") && (s.phase === "finale" || s.phase === "awards")) {
         socket.emit("host:restart", { keepPlayers: true });
+      } else if (key === "h" || key === "р") {
+        togglePanel();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [next]);
+  }, [next, togglePanel]);
 
   const shown = frozen ?? state;
   const shownPhase = view?.phase ?? null;
+  const lost = state ? state.players.filter((p) => !p.isBot && !p.connected) : [];
 
   return (
     <>
@@ -195,18 +220,45 @@ export default function HostScreen() {
               <LobbyScene state={shown} qrDataUrl={qr?.dataUrl ?? ""} joinUrl={qr?.url ?? state.joinUrl} onStart={() => socket.emit("host:startGame")} />
             )}
             {shownPhase === "intro" && <IntroScene state={shown} onNext={next} />}
-            {shownPhase === "map" && <MapScene state={shown} />}
-            {shownPhase === "round" && shown.roundMeta && <RoundScene state={shown} />}
-            {shownPhase === "outcome" && shown.lastOutcome && <OutcomeScene state={shown} onNext={next} />}
-            {shownPhase === "finale" && shown.finale && <FinaleScene state={shown} onRestart={() => socket.emit("host:restart", { keepPlayers: true })} />}
+            {shownPhase === "route" && <RouteScene state={shown} onNext={next} />}
+            {shownPhase === "round" && <RoundScene state={shown} />}
+            {shownPhase === "outcome" && <OutcomeScene state={shown} onNext={next} />}
+            {shownPhase === "results" && <ResultsScene state={shown} onNext={next} />}
+            {shownPhase === "finale" && <FinaleScene state={shown} onNext={next} />}
+            {shownPhase === "awards" && <AwardsScene state={shown} onRestart={() => socket.emit("host:restart", { keepPlayers: true })} />}
           </div>
         )}
+        {/* a colleague's phone dropped off the Wi-Fi: tell the hall while the timer runs.
+            Under the timer, as wide as the name: two patronymics must not be cut to «…». */}
+        {state && lost.length > 0 && state.phase === "round" && (() => {
+          const lostText = lost.length === 1 ? `${lost[0].shortName} не на связи` : `${lost.length} ${lost.length < 5 ? "игрока" : "игроков"} не на связи`;
+          const lostW = Math.min(390, Math.round(lostText.length * 0.62 * 17) + 56);
+          return (
+            <Panel x={1238 - lostW} y={100} w={lostW} h={44} r={14} bg="#FDE6DC" border="#80505B" className="anim-pop" style={{ zIndex: 65 }}>
+              <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", gap: 8, padding: "0 12px", whiteSpace: "nowrap" }}>
+                <AlertIcon size={22} />
+                <div className="anim-blink" style={{ minWidth: 0, fontSize: 17, fontWeight: 800, color: "#933E43", overflow: "hidden", textOverflow: "ellipsis" }}>
+                  {lostText}
+                </div>
+              </div>
+            </Panel>
+          );
+        })()}
         {state && <ShoutLayer reactions={state.reactions} />}
         {!reduced && <Iris mode={iris} />}
       </Stage>
-      {state && <HostPanel state={state} muted={muted} onToggleMute={() => setMuted((m) => !m)} />}
+      {state && (
+        <HostPanel
+          state={state}
+          muted={state.hostMuted}
+          onToggleMute={() => socket.emit("host:setMuted", !state.hostMuted)}
+          open={panelOpen}
+          onOpen={() => setPanelOpen(true)}
+          onClose={closePanel}
+        />
+      )}
       {!state && (
-        <div style={{ position: "fixed", inset: 0, display: "grid", placeItems: "center", color: "#FFFBF2", fontSize: 28, fontWeight: 900, textAlign: "center", padding: 24 }}>
+        <div className="anim-toast" style={{ position: "fixed", left: "50%", top: "50%", background: "#FFFCF0", color: INK.tv, border: "1.5px solid #DEC17A", borderRadius: 20, padding: "18px 30px", fontSize: 24, fontWeight: 800, textAlign: "center" }}>
           Подключаемся к серверу игры…
         </div>
       )}

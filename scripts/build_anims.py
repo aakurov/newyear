@@ -71,7 +71,23 @@ LOOP_ANIMS: dict[str, dict] = {
     "mulyazh_trap": {"fps": 8, "frames": 16, "at": lambda i, n: pose(1 + 0.012 * wave(i, n, 2), 1 - 0.016 * wave(i, n, 2), -3.5 * wave(i, n, 1) + 0.8 * sine(i, n, 6), 0, -3 * wave(i, n, 2))},
     # Defeated: shiver (4 wobbles per second) while slowly wilting
     "mulyazh_caught": {"fps": 16, "frames": 16, "at": lambda i, n: pose(1 + 0.020 * wave(i, n, 1), 1 - 0.030 * wave(i, n, 1), 2.0 * sine(i, n, 4, 0.25), 2.2 * sine(i, n, 4))},
+    # Spam button: one hit per 8 frames at 16 fps — wind up over the button, slam, rebound
+    "mulyazh_press": {"fps": 16, "frames": 16, "at": lambda i, n: PRESS_KEYS[i % (n // 2)]},
+    # Registry volumes: a heavy two-step sway, the stack bouncing on each step
+    "mulyazh_docs": {"fps": 8, "frames": 16, "at": lambda i, n: pose(1 + 0.014 * wave(i, n, 2), 1 - 0.020 * wave(i, n, 2), 3.2 * sine(i, n, 1), 5 * sine(i, n, 1), -5 * wave(i, n, 2))},
 }
+
+# One hit on the red button (8 frames): the first and the last pose are the loop point.
+PRESS_KEYS = [
+    pose(),                            # palm on the button
+    pose(0.992, 1.022, -2, 0, -13),    # wind up
+    pose(0.980, 1.036, -3.5, 2, -21),  # arm raised
+    pose(1.046, 0.944, 3.2, -4, 6),    # slam: squash on the impact
+    pose(1.036, 0.956, 2.6, -3, 5),    # impact held
+    pose(0.996, 1.010, -1, 0, -4),     # rebound
+    pose(1.008, 0.992, 0.6, 0, 2),
+    pose(),                            # palm on the button again
+]
 
 # ---- «Победа»: one jump per loop on eased tweens; both ends are a still stand -------------------
 VICTORY_KEYS = [  # (frame, pose, easing of the segment that starts here)

@@ -72,6 +72,19 @@ export const ART = {
       "victory"
     ]
   },
+  "stills": {
+    "mulyazh": [
+      "docs",
+      "jump",
+      "peek",
+      "peek_folder",
+      "peek_left",
+      "press"
+    ],
+    "nikita": [
+      "holds"
+    ]
+  },
   "anim": {
     "andrey": [
       "idle",
@@ -111,6 +124,8 @@ export const ART = {
     ],
     "mulyazh": [
       "caught",
+      "docs",
+      "press",
       "smug",
       "steal",
       "trap"
@@ -157,6 +172,8 @@ export const ART = {
     "maks_solve": 1.013,
     "maks_victory": 1.174,
     "mulyazh_caught": 1.015,
+    "mulyazh_docs": 1.013,
+    "mulyazh_press": 1.078,
     "mulyazh_smug": 1.011,
     "mulyazh_steal": 1.035,
     "mulyazh_trap": 1.02,
@@ -174,18 +191,90 @@ export const ART = {
     "map.jpg",
     "phone.jpg",
     "r1.jpg",
+    "r1.webp",
     "r2.jpg",
+    "r2.webp",
     "r3.jpg",
-    "r4.jpg"
-  ]
+    "r3.webp",
+    "r4.jpg",
+    "r4.webp",
+    "valley.webp"
+  ],
+  "bgPhone": [
+    "r1",
+    "r2",
+    "r3",
+    "r4",
+    "valley"
+  ],
+  "art": [
+    "acts-folder",
+    "bush-left",
+    "bush-right",
+    "fly-bell-a",
+    "fly-bell-b",
+    "fly-calendar-a",
+    "fly-calendar-b",
+    "skippy",
+    "title-logo",
+    "trap-archive",
+    "trap-cage",
+    "trap-calendar",
+    "trap-server"
+  ],
+  "phoneFigures": {
+    "andrey": [
+      "idle",
+      "panic",
+      "victory"
+    ],
+    "denis": [
+      "idle",
+      "panic",
+      "victory"
+    ],
+    "dima": [
+      "idle",
+      "panic",
+      "victory"
+    ],
+    "irina": [
+      "idle",
+      "panic",
+      "victory"
+    ],
+    "lesha": [
+      "idle",
+      "panic",
+      "victory"
+    ],
+    "maks": [
+      "idle",
+      "panic",
+      "victory"
+    ],
+    "nikita": [
+      "idle",
+      "panic",
+      "victory"
+    ],
+    "tatyana": [
+      "idle",
+      "panic",
+      "victory"
+    ]
+  }
 } as const;
 
 export const hasAnim = (id: string, pose: string): boolean =>
   Boolean((ART.anim as Record<string, readonly string[]>)[id]?.includes(pose));
 export const hasSprite = (id: string, pose: string): boolean =>
   Boolean((ART.sprites as Record<string, readonly string[]>)[id]?.includes(pose));
+export const hasStill = (id: string, pose: string): boolean =>
+  Boolean((ART.stills as Record<string, readonly string[]>)[id]?.includes(pose));
 export const hasPortrait = (id: string): boolean => (ART.portraits as readonly string[]).includes(id);
 export const hasBg = (name: string): boolean => (ART.bg as readonly string[]).includes(name);
+export const hasArt = (name: string): boolean => (ART.art as readonly string[]).includes(name);
 /** Frame-height / figure-height of an animated WebP (1 when the frame matches the static cut-out). */
 export const animScale = (id: string, pose: string): number =>
   (ART.animScale as Record<string, number>)[`${id}_${pose}`] ?? 1;

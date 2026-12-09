@@ -1,150 +1,184 @@
-import { CHARACTERS } from "../../../shared/roster";
+import { useEffect, useState } from "react";
 import type { GameState } from "../../../shared/types";
-import { hasBg } from "../../../shared/artManifest";
-import { Backdrop } from "../../components/Fx";
-import { Portrait, FaceGlyph } from "../../components/Portrait";
-import { Sprite } from "../../components/Sprite";
+import { CHARACTERS } from "../../../shared/roster";
+import { useReducedMotion } from "../../lib/hooks";
+import { Backdrop, Btn, INK, Panel, Portrait, Txt } from "../../components/ui";
+import Figure from "../../components/Figure";
+import { TickIcon } from "../../components/icons";
 
-export const LOBBY_BG = hasBg("lobby.jpg") ? "/assets/bg/lobby.jpg" : null;
-export const BUSH_BG = hasBg("bush.png") ? "/assets/bg/bush.png" : null;
+const LOGO = "/assets/art/title-logo.webp";
+const BUSH_L = "/assets/art/bush-left.webp";
+const BUSH_R = "/assets/art/bush-right.webp";
 
-/** Nikita's spot on the path and the villain's bush — shared by the lobby and the intro. */
-export const NIKITA_SPOT = { x: 790, bottom: 50, h: 600 };
-export const MULYAZH_SPOT = { x: 250, bottom: 60, h: 610 };
+/** Mr. Mulyazh's patrol: up behind the left bush, one leap over the path, down behind the right one. */
+type Patrol = "hidden" | "rise" | "peekLeft" | "leap" | "peekRight" | "duck";
+const NEXT: Record<Patrol, Patrol> = { hidden: "rise", rise: "peekLeft", peekLeft: "leap", leap: "peekRight", peekRight: "duck", duck: "hidden" };
+const HOLD_MS: Record<Patrol, number> = { hidden: 1500, rise: 700, peekLeft: 3000, leap: 1050, peekRight: 3000, duck: 650 };
+/** Where he stands in each beat: centre x, top and height on the stage, and the cut-out to show. */
+const SPOT: Record<Patrol, { cx: number; top: number; h: number; pose: string }> = {
+  hidden: { cx: 154, top: 372, h: 205, pose: "peek_folder" }, // entirely behind the left bush
+  rise: { cx: 154, top: 232, h: 205, pose: "peek_folder" },
+  peekLeft: { cx: 154, top: 232, h: 205, pose: "peek_folder" },
+  leap: { cx: 834, top: 251, h: 261, pose: "jump" }, // lands behind the right bush
+  peekRight: { cx: 834, top: 251, h: 213, pose: "peek_left" },
+  duck: { cx: 860, top: 400, h: 213, pose: "peek_left" } // entirely behind the right bush
+};
 
-/** The illustrated foreground bush (drawn above the villain so he can duck behind it). */
-export function BushLayer() {
-  if (!BUSH_BG) return null;
-  return (
-    <img
-      src={BUSH_BG}
-      alt=""
-      draggable={false}
-      decoding="async"
-      style={{ position: "absolute", left: -24, bottom: -16, width: 600, height: "auto", pointerEvents: "none", zIndex: 6 }}
-    />
-  );
+function usePatrol(reduced: boolean): Patrol {
+  const [phase, setPhase] = useState<Patrol>(reduced ? "peekLeft" : "hidden");
+  useEffect(() => {
+    if (reduced) {
+      setPhase("peekLeft");
+      return;
+    }
+    const t = window.setTimeout(() => setPhase(NEXT[phase]), HOLD_MS[phase]);
+    return () => window.clearTimeout(t);
+  }, [phase, reduced]);
+  return phase;
 }
 
-interface RosterProps {
-  state: GameState;
-  left: number;
-  top: number;
-  portrait?: number;
-  cols?: number;
-  gapX?: number;
-  gapY?: number;
-}
-
-/** The 8 employee seats. Empty seats show a dashed silhouette; taken ones light up with the v3 face. */
-export function LobbyRoster({ state, left, top, portrait = 88, cols = 4, gapX = 150, gapY = 122 }: RosterProps) {
+function PatrolFigure({ reduced }: { reduced: boolean }) {
+  const phase = usePatrol(reduced);
+  const spot = SPOT[phase];
+  // He only glides while rising, leaping and ducking; the way back to the left bush happens out of sight.
+  const moving = phase === "rise" || phase === "leap" || phase === "duck";
   return (
-    <div style={{ position: "absolute", left, top, display: "grid", gridTemplateColumns: `repeat(${cols}, ${gapX}px)`, rowGap: gapY - portrait - 32 }}>
-      {CHARACTERS.map((c) => {
-        const joined = state.players.find((p) => p.characterId === c.id);
-        return (
-          <div key={c.id} className={joined ? "anim-pop" : undefined} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
-            {joined ? (
-              <Portrait id={c.id} size={portrait} highlight />
-            ) : (
-              <div
-                style={{
-                  width: portrait,
-                  height: portrait,
-                  borderRadius: "50%",
-                  border: `${Math.max(3, portrait * 0.045)}px dashed rgba(30,36,48,0.6)`,
-                  overflow: "hidden",
-                  position: "relative",
-                  flex: "none",
-                  background: "#F1EBDD"
-                }}
-              >
-                <FaceGlyph />
-              </div>
-            )}
-            <div
-              style={{
-                background: joined ? "#FFFBF2" : "rgba(255,251,242,0.78)",
-                color: joined ? "#1E2430" : "#64748B",
-                border: `${joined ? 3 : 2.5}px solid ${joined ? "#1E2430" : "rgba(30,36,48,0.5)"}`,
-                borderRadius: 999,
-                padding: "2px 10px",
-                fontSize: 17,
-                fontWeight: 900,
-                whiteSpace: "nowrap",
-                boxShadow: joined ? "0 3px 0 #1E2430" : "none",
-                lineHeight: 1.25
-              }}
-            >
-              {joined ? `${c.shortName} ✓` : c.shortName}
-            </div>
-          </div>
-        );
-      })}
+    <div
+      style={{
+        position: "absolute",
+        left: spot.cx,
+        top: spot.top,
+        height: spot.h,
+        transform: "translateX(-50%)",
+        transition: moving ? `left ${phase === "leap" ? 1000 : 600}ms var(--ease-in-out), top ${phase === "leap" ? 1000 : 600}ms var(--ease-${phase === "duck" ? "in" : "out"}), height 600ms var(--ease-out)` : "none"
+      }}
+    >
+      <div key={phase} className={phase === "leap" ? "anim-hop" : undefined} style={{ height: "100%" }}>
+        <img
+          src={`/assets/sprites/mulyazh_${spot.pose}.webp`}
+          alt="Мистер Муляж"
+          draggable={false}
+          className={phase === "peekLeft" || phase === "peekRight" ? "fx-bob" : undefined}
+          style={{ display: "block", height: "100%", width: "auto", transformOrigin: "50% 100%" }}
+        />
+      </div>
     </div>
   );
 }
 
-interface LobbyProps {
+export default function LobbyScene({
+  state,
+  qrDataUrl,
+  joinUrl,
+  onStart
+}: {
   state: GameState;
   qrDataUrl: string;
   joinUrl: string;
   onStart: () => void;
-}
-
-export default function LobbyScene({ state, qrDataUrl, joinUrl, onStart }: LobbyProps) {
-  const joined = state.players.length;
-  const canStart = joined >= 2;
+}) {
+  const reduced = useReducedMotion();
+  const count = state.players.length;
+  let link = "Сканируй камерой телефона";
+  if (joinUrl) {
+    try {
+      const u = new URL(joinUrl);
+      link = u.host + u.pathname;
+    } catch {
+      link = joinUrl;
+    }
+  }
 
   return (
-    <div style={{ position: "absolute", inset: 0 }}>
-      <Backdrop src={LOBBY_BG} />
+    <div className="anim-scene" style={{ position: "absolute", inset: 0, fontFamily: '"Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif' }}>
+      <Backdrop name="valley" />
 
-      {/* Villain ducks behind the illustrated bush; Nikita waves on the path */}
-      {BUSH_BG ? (
-        <>
-          <Sprite id="mulyazh" pose="steal" height={MULYAZH_SPOT.h} alt="Мистер Муляж" x={MULYAZH_SPOT.x} bottom={MULYAZH_SPOT.bottom} className="anim-bush-peek" style={{ zIndex: 4 }} />
-          <BushLayer />
-        </>
-      ) : (
-        <Sprite id="mulyazh" pose="steal" height={MULYAZH_SPOT.h} alt="Мистер Муляж" x={MULYAZH_SPOT.x} bottom={MULYAZH_SPOT.bottom} className="anim-edge-peek" />
-      )}
-      <Sprite id="nikita" pose="idle" height={NIKITA_SPOT.h} alt="Никита" x={NIKITA_SPOT.x} bottom={NIKITA_SPOT.bottom} className="anim-pop" />
-
-      {/* Centred above Nikita's head: the wrapper centres, the pill animates (see MapScene) */}
-      <div style={{ position: "absolute", left: 880, top: 292, transform: "translateX(-50%)", zIndex: 10 }}>
-        <div className="anim-pop" style={{ background: "#FFFBF2", border: "3.5px solid var(--ink)", borderRadius: 999, padding: "6px 26px", fontSize: 24, fontWeight: 900, boxShadow: "0 4px 0 var(--ink)", whiteSpace: "nowrap" }}>
-          IT-квест • Выбери себя на телефоне!
-        </div>
+      {/* the top 460 px are the scene; below it the team bar and the roster take over */}
+      <div style={{ position: "absolute", left: 0, top: 0, width: 1280, height: 460, overflow: "hidden" }}>
+        <PatrolFigure reduced={reduced} />
+        <img src={BUSH_L} alt="" draggable={false} style={{ position: "absolute", left: 10, top: 338, width: 294, height: 176 }} />
+        <img src={BUSH_R} alt="" draggable={false} style={{ position: "absolute", left: 656, top: 338, width: 295, height: 176 }} />
       </div>
 
-      {/* QR join card */}
-      <div className="comic-card anim-pop" style={{ position: "absolute", left: 1504, top: 250, width: 384, padding: 20, display: "flex", flexDirection: "column", alignItems: "center", gap: 12, textAlign: "center", zIndex: 10 }}>
-        <div style={{ fontSize: 26, fontWeight: 1000, lineHeight: 1.12 }}>
-          ПОДКЛЮЧАЙСЯ
-          <br />С ТЕЛЕФОНА!
-        </div>
-        {qrDataUrl ? (
-          <img src={qrDataUrl} alt="QR для входа" draggable={false} style={{ width: 232, height: 232, borderRadius: 14, border: "4px solid var(--ink)", background: "#fff" }} />
-        ) : (
-          <div style={{ width: 232, height: 232, display: "grid", placeItems: "center", fontSize: 20, fontWeight: 900, border: "4px dashed var(--ink)", borderRadius: 14 }}>Генерация QR…</div>
-        )}
-        <div style={{ fontSize: 13, fontWeight: 800, color: "#475569", wordBreak: "break-all", lineHeight: 1.25 }}>{joinUrl || "…"}</div>
-        <div style={{ fontSize: 20, fontWeight: 1000 }}>
-          В команде: <span style={{ color: canStart ? "#16A34A" : "#B45309" }}>{joined} из 8</span>
-        </div>
-        <button
-          className="comic-btn"
-          type="button"
-          disabled={!canStart}
-          onClick={onStart}
-          style={{ width: "100%", background: canStart ? "#22C55E" : "#CBD5E1", color: canStart ? "#fff" : "#475569", padding: "12px 16px", fontSize: 26 }}
-        >
-          ▶ В ПРОД!
-        </button>
-      </div>
+      <img src={LOGO} alt="Охота за актами ФГИС ТП" draggable={false} className="anim-pop" style={{ position: "absolute", left: 36, top: 18, width: 822, height: 177 }} />
 
-      <LobbyRoster state={state} left={1296} top={792} />
+      <Panel x={78} y={200} w={380} h={36} r={15} bg="#FFF8E6" border="#DDC28B" className="anim-rise">
+        <Txt x={17} y={7} w={352} size={19} weight={700} color="#374F56">
+          Займите своё место в команде
+        </Txt>
+      </Panel>
+
+      {/* join card: a live QR of the host's link */}
+      <Panel x={937} y={39} w={297} h={391} r={29} bg="#FFFCED" className="anim-pop">
+        <div style={{ position: "absolute", left: 35, top: 31, width: 227, height: 227, borderRadius: 16, background: "#FFF8E6", display: "grid", placeItems: "center", overflow: "hidden" }}>
+          {qrDataUrl ? (
+            <img src={qrDataUrl} alt="QR-код для подключения" draggable={false} style={{ width: 215, height: 215, display: "block" }} />
+          ) : (
+            <div className="anim-blink" style={{ width: 215, height: 215, borderRadius: 12, background: "#F1E6C9" }} />
+          )}
+        </div>
+        <Txt x={17} y={279} w={263} size={29} color="#243850" align="center">
+          Подключайтесь
+        </Txt>
+        <Txt x={8} y={334} w={281} size={15} weight={700} color="#4E6675" align="center" style={{ overflowWrap: "anywhere" }}>
+          {link}
+        </Txt>
+      </Panel>
+
+      <Panel x={48} y={460} w={1184} h={65} r={22} bg="#FFFCED">
+        <Txt x={21} y={17} w={600} size={26} color="#243850">
+          {count} из 8 в игре
+        </Txt>
+        <Btn x={951} y={8} w={219} h={50} r={14} bg="#FFD76C" border="#E1AE4C" size={20} onClick={onStart} disabled={count === 0} title={count === 0 ? "Дождитесь первого игрока или добавьте бота в пульте" : "Начать игру"}>
+          В прод!
+        </Btn>
+      </Panel>
+
+      {/* one card per employee; joined ones turn green with a tick */}
+      {CHARACTERS.map((c, i) => {
+        const joined = state.players.find((p) => p.characterId === c.id);
+        const x = 50 + 148 * i;
+        return (
+          <Panel
+            key={c.id}
+            x={x}
+            y={546}
+            w={133}
+            h={121}
+            r={19}
+            bg={joined ? "#E5F5D9" : "#FFFCED"}
+            border={joined ? "#4C865F" : "#D4C6A8"}
+            bw={joined ? 2 : 1.5}
+            className={joined ? "anim-pop" : undefined}
+          >
+            <Portrait id={c.id} x={43} y={7} size={44} pad={joined ? "#C7E7C0" : "#E0F0F2"} padSize={46} />
+            {joined && (
+              <>
+                <div style={{ position: "absolute", left: 103, top: 7, width: 22, height: 22, borderRadius: 11, background: "#246044", display: "grid", placeItems: "center" }}>
+                  <TickIcon size={12} />
+                </div>
+                {!joined.connected && (
+                  <div title="Связь потеряна" style={{ position: "absolute", left: 103, top: 33, width: 22, height: 22, borderRadius: 11, background: "#DC2626", color: "#fff", fontSize: 15, fontWeight: 800, display: "grid", placeItems: "center", lineHeight: 1 }}>
+                    !
+                  </div>
+                )}
+              </>
+            )}
+            <Txt x={2} y={59} w={129} size={15} color={joined ? INK.tv : "#243850"} align="center" style={{ overflowWrap: "anywhere" }}>
+              {c.shortName}
+            </Txt>
+            {joined ? (
+              <Txt x={2} y={84} w={129} size={15} color="#21583C" align="center">
+                В игре
+              </Txt>
+            ) : (
+              <Txt x={2} y={87} w={129} size={13} weight={700} color="#4E6675" align="center">
+                Свободно
+              </Txt>
+            )}
+          </Panel>
+        );
+      })}
     </div>
   );
 }

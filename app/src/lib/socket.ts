@@ -61,6 +61,7 @@ export function useGameState() {
     const onState = (next: GameState) => {
       // Handy for the host at the restaurant (console) and for end-to-end checks.
       (window as unknown as { __FGIS_STATE__?: GameState }).__FGIS_STATE__ = next;
+      (window as unknown as { __FGIS_SOCKET__?: Socket }).__FGIS_SOCKET__ = socket;
       setState(next);
     };
 

@@ -1,47 +1,46 @@
-import React from "react";
+import { hasBg } from "../shared/artManifest";
 import HostScreen from "./pages/HostScreen";
 import PlayerScreen from "./pages/PlayerScreen";
-import { hasBg } from "../shared/artManifest";
+import ControlScreen from "./pages/ControlScreen";
 
-export default function App() {
-  const path = window.location.pathname;
-
-  if (path.startsWith("/host")) {
-    return <HostScreen />;
-  }
-  if (path.startsWith("/play")) {
-    return <PlayerScreen />;
-  }
-
-  // Landing chooser so you can open either TV Host or Phone Controller in 1 tap
+function Landing() {
+  const art = (name: string) => (hasBg(name) ? `/assets/bg/${name}` : null);
+  const link = (href: string, label: string, hint: string, primary: boolean) => (
+    <a href={href} className={`btn ${primary ? "" : "btn-white"}`} style={{ width: "100%", minHeight: 64, flexDirection: "column", gap: 2, borderRadius: 18, fontSize: 20, textDecoration: "none" }}>
+      <span>{label}</span>
+      <span style={{ fontSize: 14, fontWeight: 600, opacity: 0.75 }}>{hint}</span>
+    </a>
+  );
   return (
     <div
       style={{
         minHeight: "100dvh",
-        backgroundImage: [
-          "linear-gradient(180deg, rgba(20,25,35,0.45), rgba(20,25,35,0.65))",
-          hasBg("lobby.jpg") ? `url('/assets/bg/lobby.jpg')` : "linear-gradient(180deg, #8CD3F8, #6DBE4B)"
-        ].join(", "),
-        backgroundSize: "cover",
-        backgroundPosition: "center",
         display: "grid",
         placeItems: "center",
-        padding: 24
+        padding: 24,
+        background: [
+          "linear-gradient(180deg, rgba(30,54,80,.38), rgba(30,54,80,.62))",
+          art("valley.webp") ? `url("${art("valley.webp")}")` : "linear-gradient(180deg, #5BC6EA, #7FC95A)"
+        ].join(", "),
+        backgroundSize: "cover",
+        backgroundPosition: "center"
       }}
     >
-      <div className="comic-card anim-pop" style={{ maxWidth: 520, width: "100%", padding: 32, textAlign: "center", display: "flex", flexDirection: "column", gap: 18 }}>
-        <h1 style={{ margin: 0, fontSize: 32, fontWeight: 1000, lineHeight: 1.1 }}>
-          ОХОТА ЗА АКТАМИ <span style={{ whiteSpace: "nowrap" }}>ФГИС ТП</span>
-        </h1>
-        <p style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "#475569" }}>Выбери режим устройства для запуска игры в ресторане:</p>
-
-        <a href="/host" className="comic-btn" style={{ background: "#FCD34D", color: "#1E2430", padding: "18px 20px", fontSize: 20, textDecoration: "none" }}>
-          📺 Общий экран (ТВ / Проектор)
-        </a>
-        <a href="/play" className="comic-btn" style={{ background: "#22C55E", color: "#fff", padding: "18px 20px", fontSize: 20, textDecoration: "none" }}>
-          📱 Телефон игрока (Пульт)
-        </a>
+      <div className="anim-pop" style={{ width: "100%", maxWidth: 460, display: "flex", flexDirection: "column", alignItems: "stretch", gap: 12, background: "#FFFBEC", border: "1.5px solid #DEC17A", borderRadius: 30, padding: 22, boxShadow: "0 24px 60px rgba(27,36,48,.28)" }}>
+        <img src="/assets/art/title-logo.webp" alt="Охота за актами ФГИС ТП" draggable={false} style={{ width: "100%", height: "auto" }} />
+        <p style={{ margin: "4px 0 4px", textAlign: "center", fontSize: 15, fontWeight: 700, color: "#415C71" }}>Выбери экран устройства:</p>
+        {link("/host", "Общий экран", "Телевизор или проектор в зале", false)}
+        {link("/play", "Телефон игрока", "Открывается по QR-коду с общего экрана", true)}
+        {link("/control", "Пульт ведущего", "Пауза, таймер и рестарт", false)}
       </div>
     </div>
   );
+}
+
+export default function App() {
+  const path = window.location.pathname;
+  if (path.startsWith("/host")) return <HostScreen />;
+  if (path.startsWith("/play")) return <PlayerScreen />;
+  if (path.startsWith("/control")) return <ControlScreen />;
+  return <Landing />;
 }

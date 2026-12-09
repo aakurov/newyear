@@ -1,19 +1,30 @@
-import type { CharacterDef, RoundId, RoundMeta } from "./types.js";
+import type { CharacterDef, PlayerState, RoundId, RoundMeta } from "./types.js";
 
 /**
  * Asset conventions (all served from app/public/assets):
- *   portraits/{id}.png          small v3 cartoon face, < 25 KB, used on TV and phones
- *   sprites/{id}_{pose}.png     transparent full-body cut-out
- *   anim/{id}_{pose}.webp       AniCraft animation (transparent, looping)
+ *   portraits/{id}.webp          small v3 cartoon face, < 20 KB, used on TV and phones
+ *   sprites/{id}_{pose}.png      transparent full-body cut-out (460 px tall)
+ *   sprites/{id}_{pose}.webp     static WebP cut-outs from the FigCraft mockup
+ *   sprites/phone/{id}_{pose}.webp  the same figures for phone screens (< 35 KB)
+ *   anim/{id}_{pose}.webp        AniCraft loop (transparent, looping)
+ *   bg/*.webp, bg/phone/*.webp   illustrated scenes for TV and phones
+ *   art/*.webp                   title ribbon, bushes, trap illustrations, the acts folder, Skippy
+ * Which files really exist is listed in artManifest.ts.
  */
 export const PORTRAITS = "/assets/portraits";
 export const SPRITES = "/assets/sprites";
 export const ANIM = "/assets/anim";
 export const BG = "/assets/bg";
+export const ART = "/assets/art";
 
 export const MULYAZH_PORTRAIT = `${PORTRAITS}/mulyazh.webp`;
+export const SKIPPY_PORTRAIT = `${PORTRAITS}/skippy.webp`;
+/** Skippy the paperclip as a transparent cut-out (art/skippy.webp). */
+export const SKIPPY_ART = `${ART}/skippy.webp`;
 
 export const spriteUrl = (id: string, pose: string) => `${SPRITES}/${id}_${pose}.png`;
+export const stillUrl = (id: string, pose: string) => `${SPRITES}/${id}_${pose}.webp`;
+export const phoneFigureUrl = (id: string, pose: string) => `${SPRITES}/phone/${id}_${pose}.webp`;
 export const animUrl = (id: string, pose: string) => `${ANIM}/${id}_${pose}.webp`;
 export const charById = (id: string): CharacterDef | undefined => CHARACTERS.find((c) => c.id === id);
 
@@ -35,184 +46,88 @@ export function counted(n: number, one: string, few: string, many: string): stri
   return `${n} ${form}`;
 }
 
+/** «Лёша», «Лёша и Дима», «Лёша, Дима и Никита» — nominative, or accusative for «спаси кого». */
+export function joinNames(players: (Pick<CharacterDef, "shortName" | "accName"> | null | undefined)[], accusative = false): string {
+  const names = players.filter(Boolean).map((p) => (accusative ? accName(p) : p!.shortName));
+  if (names.length === 0) return "коллеги";
+  if (names.length === 1) return names[0];
+  if (names.length === 2) return `${names[0]} и ${names[1]}`;
+  return `${names.slice(0, -1).join(", ")} и ${names[names.length - 1]}`;
+}
+
+/** «5,2 с» — seconds with a decimal comma, the way the mockup prints them. */
+export function formatSec(sec: number): string {
+  return `${sec.toFixed(1).replace(".", ",")} с`;
+}
+
+/** «1-е место», «2-е место» … */
+export function placeLabel(place: number): string {
+  return `${place}-е место`;
+}
+
+/** mm:ss for a countdown («00:18»). */
+export function clock(sec: number): string {
+  const s = Math.max(0, Math.ceil(sec));
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+}
+
 export const CHARACTERS: CharacterDef[] = [
-  {
-    id: "nikita",
-    name: "Никита",
-    shortName: "Никита",
-    accName: "Никиту",
-    female: false,
-    roleTitle: "Хранитель ГОСТа",
-    portraitUrl: `${PORTRAITS}/nikita.png`,
-    photoUrl: "/assets/photos/nikita.jpg",
-    accent: "#2563EB",
-    bio: "Принёс подписанные акты ФГИС ТП — и потерял их за 3 секунды."
-  },
-  {
-    id: "lesha",
-    name: "Лёша Мушкарев",
-    shortName: "Лёша",
-    accName: "Лёшу",
-    female: false,
-    roleTitle: "Мистер Спокойствие",
-    portraitUrl: `${PORTRAITS}/lesha.png`,
-    photoUrl: "/assets/photos/lesha_mushkarev.jpg",
-    accent: "#0D9488",
-    bio: "Невозмутим даже за 5 минут до сдачи в прод."
-  },
-  {
-    id: "denis",
-    name: "Денис Рукосуев",
-    shortName: "Денис",
-    accName: "Дениса",
-    female: false,
-    roleTitle: "Агент Солнцезащита",
-    portraitUrl: `${PORTRAITS}/denis.png`,
-    photoUrl: "/assets/photos/denis_rukosuev.jpg",
-    accent: "#D97706",
-    bio: "Закрывает баги, не снимая янтарных очков."
-  },
-  {
-    id: "dima",
-    name: "Дима Годван",
-    shortName: "Дима",
-    accName: "Диму",
-    female: false,
-    roleTitle: "Стратег в Белом",
-    portraitUrl: `${PORTRAITS}/dima.png`,
-    photoUrl: "/assets/photos/dima_godvan.jpg",
-    accent: "#4F46E5",
-    bio: "Всегда свеж, собран и с трекером пульса."
-  },
-  {
-    id: "irina",
-    name: "Ирина Юрьевна",
-    shortName: "Ирина Юрьевна",
-    accName: "Ирину Юрьевну",
-    female: true,
-    roleTitle: "Красная Молния",
-    portraitUrl: `${PORTRAITS}/irina.png`,
-    photoUrl: "/assets/photos/irina_yuryevna.jpg",
-    accent: "#DC2626",
-    bio: "Может одним взглядом согласовать любой акт."
-  },
-  {
-    id: "andrey",
-    name: "Андрей Куров",
-    shortName: "Андрей",
-    accName: "Андрея",
-    female: false,
-    roleTitle: "Хранитель Созвонов",
-    portraitUrl: `${PORTRAITS}/andrey.png`,
-    photoUrl: "/assets/photos/andrey_kurov.jpg",
-    accent: "#4D7C0F",
-    bio: "Всегда в наушнике на прямой связи с космосом."
-  },
-  {
-    id: "tatyana",
-    name: "Татьяна Кашина",
-    shortName: "Татьяна",
-    accName: "Татьяну",
-    female: true,
-    roleTitle: "Мастер Порядка",
-    portraitUrl: `${PORTRAITS}/tatyana.png`,
-    photoUrl: "/assets/photos/tatyana_kashina.jpg",
-    accent: "#9333EA",
-    bio: "Найдёт потерянную подпись в любом хаосе."
-  },
-  {
-    id: "maks",
-    name: "Макс Покатайкин",
-    shortName: "Макс",
-    accName: "Макса",
-    female: false,
-    roleTitle: "Повелитель Чаепития",
-    portraitUrl: `${PORTRAITS}/maks.png`,
-    photoUrl: "/assets/photos/maks_pokataikin.jpg",
-    accent: "#334155",
-    bio: "Не выпустит белую чашечку даже при падении прода."
-  }
+  { id: "nikita", name: "Никита", shortName: "Никита", accName: "Никиту", female: false, portraitUrl: `${PORTRAITS}/nikita.webp`, photoUrl: "/assets/photos/nikita.jpg" },
+  { id: "lesha", name: "Лёша Мушкарев", shortName: "Лёша", accName: "Лёшу", female: false, portraitUrl: `${PORTRAITS}/lesha.webp`, photoUrl: "/assets/photos/lesha_mushkarev.jpg" },
+  { id: "denis", name: "Денис Рукосуев", shortName: "Денис", accName: "Дениса", female: false, portraitUrl: `${PORTRAITS}/denis.webp`, photoUrl: "/assets/photos/denis_rukosuev.jpg" },
+  { id: "dima", name: "Дима Годван", shortName: "Дима", accName: "Диму", female: false, portraitUrl: `${PORTRAITS}/dima.webp`, photoUrl: "/assets/photos/dima_godvan.jpg" },
+  { id: "irina", name: "Ирина Юрьевна", shortName: "Ирина Юрьевна", accName: "Ирину Юрьевну", female: true, portraitUrl: `${PORTRAITS}/irina.webp`, photoUrl: "/assets/photos/irina_yuryevna.jpg" },
+  { id: "andrey", name: "Андрей Куров", shortName: "Андрей", accName: "Андрея", female: false, portraitUrl: `${PORTRAITS}/andrey.webp`, photoUrl: "/assets/photos/andrey_kurov.jpg" },
+  { id: "tatyana", name: "Татьяна Кашина", shortName: "Татьяна", accName: "Татьяну", female: true, portraitUrl: `${PORTRAITS}/tatyana.webp`, photoUrl: "/assets/photos/tatyana_kashina.jpg" },
+  { id: "maks", name: "Макс Покатайкин", shortName: "Макс", accName: "Макса", female: false, portraitUrl: `${PORTRAITS}/maks.webp`, photoUrl: "/assets/photos/maks_pokataikin.jpg" }
 ];
 
-/** The four IT locations of the adventure (order = round order). */
+/** The four traps on the way to the acts (order = round order). */
 export const ROUNDS: Record<RoundId, RoundMeta> = {
   1: {
     id: 1,
-    title: "Атака Приглашений на Созвон",
-    place: "Мост Дедлайнов",
-    subtitle: "Раунд 1 из 4 • Бесячий календарь",
-    durationSec: 18,
-    hostPrompt:
-      "Экран завалило созвонами! Поймай убегающий синий крестик 3 раза — или добавь коллегу в копию!",
-    mulyazhTaunt: "Хе-хе! Срочный дейлик в 18:59! Отклони, если догонишь кнопку!",
-    bgUrl: `${BG}/r1.jpg`
+    title: "Завал созвонов",
+    short: "Созвоны",
+    durationSec: 20,
+    phoneTitle: "Закрой задачу",
+    skippyStart: "Муляж завалил команду созвонами! Закройте окна и задачу в Jira.",
+    skippyMid: "Муляж шлёт новые приглашения! Освободите задачу и нажмите «Готово»."
   },
   2: {
     id: 2,
-    title: "Проверка на Нейросеть",
-    place: "Клетка Капчи",
-    subtitle: "Раунд 2 из 4 • Капча ФГИС ТП",
+    title: "Проверка на нейросеть",
+    short: "Капча",
     durationSec: 18,
-    hostPrompt:
-      "Выбери 2 вещи, на которых держится весь прод ФГИС ТП — иначе коллегу забанит как бота!",
-    mulyazhTaunt: "Докажите, что вы не ИИ! Код 418 уже ждёт!",
-    bgUrl: `${BG}/r2.jpg`
+    phoneTitle: "Капча ФГИС ТП",
+    skippyStart: "Муляж записал коллег в боты! Найдите подпорку, лекарство и знак заверения.",
+    skippyMid: "Муляж ждёт промаха. Найдите три предмета по подсказкам."
   },
   3: {
     id: 3,
-    title: "Проклятый Калькулятор Деплоя",
-    place: "Зал Деплоя",
-    subtitle: "Раунд 3 из 4 • Спасение базы",
-    durationSec: 20,
-    hostPrompt:
-      "Срочно выставь стабильность ровно 13 (кнопками +5, −2 и ×2), пока не сработал DROP DATABASE!",
-    mulyazhTaunt: "Переберёшь выше 20 — всё сбросится в ноль! Или просто задеплой в пятницу!",
-    bgUrl: `${BG}/r3.jpg`
+    title: "Прод не запускается",
+    short: "Серверная",
+    durationSec: 22,
+    phoneTitle: "Подключи серверы",
+    skippyStart: "Муляж сломал серверы! Сверьтесь со схемой, подключите кабели и подайте питание.",
+    skippyMid: "Лишние порты мешают! Подключите кабели по схеме, подайте питание и запускайте прод."
   },
   4: {
     id: 4,
-    title: "Документация ИБ (Том 47)",
-    place: "Логово Муляжа",
-    subtitle: "ФИНАЛ • Раунд 4 из 4",
-    durationSec: 18,
-    hostPrompt:
-      "Доскролль регламент ИБ до самого низа и забери акты! Не задевай красные сноски!",
-    mulyazhTaunt: "Никто ещё не дочитал регламент ИБ до конца! Подпиши за коллегу и беги!",
-    bgUrl: `${BG}/r4.jpg`
+    title: "Перехват замечаний",
+    short: "Замечания",
+    durationSec: 20,
+    phoneTitle: "Перехвати замечания",
+    skippyStart: "Муляж отправил замечания! Ловите исходящие листы в двух потоках до отправки.",
+    skippyMid: "Ловите жёлтые листы до лотка. Серые копии пропускайте."
   }
 };
 
 export const ROUND_IDS: RoundId[] = [1, 2, 3, 4];
 
-/** Absurd 3×3 captcha. The prod "holds" on a crutch + a plantain leaf (Max's cup also counts). */
-export const CAPTCHA_TILES: { id: string; label: string; emoji: string; valid: boolean }[] = [
-  { id: "crutch", label: "Костыль", emoji: "🩼", valid: true },
-  { id: "plantain", label: "Подорожник", emoji: "🌿", valid: true },
-  { id: "cup", label: "Чашка Макса", emoji: "☕", valid: true },
-  { id: "pelmeni", label: "Пельмень", emoji: "🥟", valid: false },
-  { id: "bsod", label: "Синий экран", emoji: "💻", valid: false },
-  { id: "cat", label: "Кот в худи", emoji: "🐱", valid: false },
-  { id: "stamp", label: "Печать", emoji: "🔖", valid: false },
-  { id: "printer", label: "Принтер", emoji: "🖨️", valid: false },
-  { id: "doc", label: "финал_2.docx", emoji: "📄", valid: false }
-];
-
-export const CAPTCHA_TILES_BY_ID = Object.fromEntries(CAPTCHA_TILES.map((t) => [t.id, t]));
-
-export function isCaptchaValid(selected: string[]): boolean {
-  if (selected.length !== 2) return false;
-  const hasCrutch = selected.includes("crutch");
-  const hasSupport = selected.includes("plantain") || selected.includes("cup");
-  return hasCrutch && hasSupport;
+/** Points for a finished task: 100 for closing it + 10 for every full second to spare. */
+export function pointsFor(timeSec: number, durationSec: number): number {
+  return 100 + 10 * Math.max(0, Math.floor(durationSec - timeSec));
 }
 
-export const SHOUT_PRESETS = [
-  "ЖМИ КРЕСТИК! ❌",
-  "ЭТО БАГ! 🐛",
-  "СЛИВАЙ ЕГО! 😈",
-  "ПЕРЕЗАГРУЗИ РОУТЕР! 📶",
-  "МУЛЯЖ, НЕ ДЕПЛОЙ! 🚫",
-  "НЕ ПО ГОСТУ! 📜",
-  "СПАСИ МЕНЯ! 😱",
-  "ЭТО ФИЧА! ✨"
-];
+/** The four shouts an eliminated player (or the audience) can send to the TV. */
+export const SHOUT_PRESETS = ["Жми крестик!", "Это баг!", "Сливай его!", "Перезагрузи роутер!"];

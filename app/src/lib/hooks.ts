@@ -1,18 +1,31 @@
 import { useEffect, useState } from "react";
 
-/** True when the player asked the OS for less motion (accessibility setting). */
-export function useReducedMotion(): boolean {
-  const [reduced, setReduced] = useState<boolean>(
-    () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-  );
+/** A CSS media query as state (false while rendering outside the browser). */
+export function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState<boolean>(() => typeof window !== "undefined" && Boolean(window.matchMedia?.(query).matches));
   useEffect(() => {
-    const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const mq = window.matchMedia?.(query);
     if (!mq) return;
-    const onChange = () => setReduced(mq.matches);
+    const onChange = () => setMatches(mq.matches);
     mq.addEventListener?.("change", onChange);
     return () => mq.removeEventListener?.("change", onChange);
-  }, []);
-  return reduced;
+  }, [query]);
+  return matches;
+}
+
+/** True when the player asked the OS for less motion (accessibility setting). */
+export function useReducedMotion(): boolean {
+  return useMediaQuery("(prefers-reduced-motion: reduce)");
+}
+
+/**
+ * True on a phone that shows less than the full 844 pt canvas of the mockups: Safari with its
+ * bars (about 664–750 pt), an iPhone SE, a standalone iPhone with the home-indicator zone.
+ * The round screens then switch to the compact rhythm so the whole mini-game stays on screen.
+ * Same query as the `@media (max-height: 869px)` block of index.css.
+ */
+export function useCompactViewport(): boolean {
+  return useMediaQuery("(max-height: 869px)");
 }
 
 /** Warm the cache so sprites and backgrounds pop in already decoded. */

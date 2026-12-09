@@ -1,84 +1,62 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import type { LiveReaction } from "../../shared/types";
-import { Portrait } from "./Portrait";
-import { useReducedMotion } from "../lib/hooks";
 import { startConfetti } from "../lib/confetti";
+import { useReducedMotion } from "../lib/hooks";
 
-/** Full-stage canvas of falling paper for the finale. */
-export function Confetti() {
-  const ref = useRef<HTMLCanvasElement | null>(null);
-  const reduced = useReducedMotion();
-  useEffect(() => {
-    if (!ref.current) return;
-    return startConfetti(ref.current, reduced);
-  }, [reduced]);
-  return <canvas ref={ref} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", pointerEvents: "none", zIndex: 30 }} />;
-}
-
-/** Full-stage illustrated background image (`cover`). */
-export function Backdrop({ src, dim = 0, tint, children }: { src: string | null; dim?: number; tint?: string; children?: ReactNode }) {
-  return (
-    <div style={{ position: "absolute", inset: 0, background: "#8CD3F8", backgroundImage: src ? `url(${src})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }}>
-      {dim > 0 && <div style={{ position: "absolute", inset: 0, background: `rgba(20,25,35,${dim})` }} />}
-      {tint && <div style={{ position: "absolute", inset: 0, background: tint }} />}
-      {children}
-    </div>
-  );
-}
-
-/** Shouts from phones float up over the stage as comic bubbles. */
+/** Shouts from the hall and from eliminated phones, floating up over the scene (5 s life, server-timed). */
 export function ShoutLayer({ reactions }: { reactions: LiveReaction[] }) {
   return (
-    <div style={{ position: "absolute", inset: 0, pointerEvents: "none", zIndex: 40, overflow: "hidden" }}>
+    <>
       {reactions.map((r) => (
-        <div
-          key={r.id}
-          className="anim-shout"
-          style={{ position: "absolute", left: `${r.xPercent}%`, bottom: 200, transform: "translateX(-50%)" }}
-        >
-          <div style={shoutStyle}>
+        <div key={r.id} className="anim-shout" style={{ position: "absolute", left: `${r.xPercent}%`, bottom: 150, zIndex: 60, pointerEvents: "none" }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              padding: "4px 18px 4px 5px",
+              background: "#FFFCF0",
+              border: "1.5px solid #DEC17A",
+              borderRadius: 999,
+              boxShadow: "0 8px 22px rgba(30,54,80,.14)",
+              whiteSpace: "nowrap",
+              fontSize: 22,
+              fontWeight: 700,
+              color: "#1E3650"
+            }}
+          >
             {r.senderCharacterId ? (
-              <Portrait id={r.senderCharacterId} size={44} />
+              <span style={{ width: 40, height: 40, borderRadius: "50%", background: "#E0F0F2", display: "grid", placeItems: "center", flex: "none" }}>
+                <img src={`/assets/portraits/${r.senderCharacterId}.webp`} alt="" draggable={false} style={{ width: 36, height: 36, objectFit: "contain" }} />
+              </span>
             ) : (
-              <div style={micStyle}>📣</div>
+              <span style={{ width: 40, height: 40, borderRadius: "50%", background: "#FFE8DA", display: "grid", placeItems: "center", flex: "none", fontSize: 13, fontWeight: 800, color: "#8B453F" }}>
+                ЗАЛ
+              </span>
             )}
-            <span style={{ whiteSpace: "nowrap" }}>{r.senderName}:</span>
-            <span style={{ color: "#EA580C" }}>{r.text}</span>
+            <span style={{ opacity: 0.6 }}>{r.senderName}:</span>
+            <span>{r.text}</span>
           </div>
         </div>
       ))}
-    </div>
+    </>
   );
 }
 
-const shoutStyle: CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 12,
-  background: "#FFFBF2",
-  border: "3.5px solid var(--ink)",
-  borderRadius: 999,
-  padding: "6px 22px 6px 8px",
-  boxShadow: "0 5px 0 var(--ink)",
-  fontWeight: 900,
-  fontSize: 24,
-  maxWidth: 760
-};
-
-const micStyle: CSSProperties = {
-  width: 44,
-  height: 44,
-  borderRadius: "50%",
-  border: "3px solid var(--ink)",
-  background: "#FDE047",
-  display: "grid",
-  placeItems: "center",
-  fontSize: 22,
-  flex: "none"
-};
-
-/** Dark circle wipe between phases (classic 2D cartoon transition). */
+/** Circle wipe between scenes: closes on the old scene, opens on the new one. */
 export function Iris({ mode }: { mode: "closing" | "opening" | null }) {
   if (!mode) return null;
   return <div className={`iris ${mode === "closing" ? "iris-closing" : "iris-opening"}`} />;
+}
+
+/** Paper confetti over the whole stage while `active`. */
+export function Confetti({ active }: { active: boolean }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    if (!active || !canvas.current) return;
+    return startConfetti(canvas.current, reduced, 150);
+  }, [active, reduced]);
+  if (!active) return null;
+  return <canvas ref={canvas} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", zIndex: 80, pointerEvents: "none" }} />;
 }

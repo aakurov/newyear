@@ -1,116 +1,42 @@
-import type { GameState, PlayerState } from "../../../shared/types";
-import { Backdrop, Confetti } from "../../components/Fx";
-import { Portrait } from "../../components/Portrait";
-import { NamePill, Sprite, liveClass } from "../../components/Sprite";
-import { LOBBY_BG } from "./LobbyScene";
+import type { GameState } from "../../../shared/types";
+import { Backdrop, Btn, INK, Panel, Txt } from "../../components/ui";
+import Figure from "../../components/Figure";
+import { Confetti } from "../../components/Fx";
+import { ActsFolder } from "./OutcomeScene";
 
-const ENDING_STYLE = {
-  perfect: { emoji: "🏆", color: "#15803D", tag: "ИДЕАЛЬНАЯ ПОБЕДА" },
-  chaotic: { emoji: "🔥", color: "#B45309", tag: "ХАОТИЧНАЯ ПОБЕДА" },
-  betrayal: { emoji: "😈", color: "#C2410C", tag: "КОВАРНАЯ ПОБЕДА" }
-} as const;
-
-interface FinaleProps {
-  state: GameState;
-  onRestart: () => void;
-}
-
-/** Three endings, confetti, the survivors' prize board and the absurd IT awards. */
-export default function FinaleScene({ state, onRestart }: FinaleProps) {
-  const f = state.finale;
-  if (!f) return null;
-  const style = ENDING_STYLE[f.ending];
+/** «Акты вернулись!» — Nikita holds the folder, Муляж is caught, confetti falls. */
+export default function FinaleScene({ state, onNext }: { state: GameState; onNext: () => void }) {
+  const survivors = state.finale?.survivors ?? state.players.filter((p) => p.alive);
+  // Nikita brings the acts back (the mockup); if a trap caught him, the best surviving colleague does.
   const nikita = state.players.find((p) => p.characterId === "nikita");
-  const nikitaRemote = Boolean(nikita && !nikita.alive);
-  const survivors = f.survivors;
-  const cols = survivors.length > 4 ? 4 : Math.max(1, survivors.length);
-  // Full rows spread evenly, a short last row sits in the middle.
-  const rows = survivors.reduce<PlayerState[][]>((acc, p, i) => {
-    (acc[Math.floor(i / cols)] ??= []).push(p);
-    return acc;
-  }, []);
+  const hero = nikita?.alive ? nikita : ([...survivors].sort((a, b) => b.score - a.score)[0] ?? nikita ?? state.players[0]);
+  const heroId = hero?.characterId ?? "nikita";
 
   return (
-    <div style={{ position: "absolute", inset: 0 }}>
-      <Backdrop src={LOBBY_BG} />
-      <Confetti />
+    <div className="anim-scene" style={{ position: "absolute", inset: 0 }}>
+      <Backdrop name="r4" />
+      <Figure id={heroId} pose="idle" cx={738} top={157} h={460} className="anim-pop" alt={hero?.shortName ?? "Команда"} />
+      <ActsFolder x={738} y={374} />
+      <Figure id="mulyazh" pose="caught" cx={1074.5} top={117} h={502} className="anim-pop" alt="Мистер Муляж" />
 
-      {/* Villain defeated / Nikita with the folder */}
-      <Sprite id="mulyazh" pose="caught" height={500} alt="Мистер Муляж повержен" x={1640} bottom={230} className="anim-pop" />
-      <Sprite
-        id="nikita"
-        pose="victory"
-        height={560}
-        alt="Никита с актами"
-        x={330}
-        bottom={230}
-        className={liveClass("nikita", "victory", "anim-hop")}
-        style={nikitaRemote ? { filter: "grayscale(1)", zIndex: 4 } : { zIndex: 4 }}
-      />
-      {nikitaRemote && (
-        <div style={{ position: "absolute", left: 330 - 150, top: 262, width: 300, textAlign: "center", zIndex: 14 }}>
-          <NamePill color="#DDD6FE" style={{ fontSize: 18 }}>
-            Никита вещает с удалёнки 👻
-          </NamePill>
+      <Panel x={40} y={82} w={536} h={321} r={34} bg="#FFF9EA" border="#DFC885" className="anim-pop">
+        <div className="anim-rise" style={{ position: "absolute", left: 30, top: 26, width: 475, fontSize: 56, fontWeight: 800, lineHeight: 66 / 56, color: INK.scene, whiteSpace: "pre-line" }}>
+          {"Акты\nвернулись!"}
         </div>
-      )}
-
-      {/* Headline */}
-      <div className="comic-card anim-pop-back" style={{ position: "absolute", left: 620, top: 300, width: 900, padding: "22px 36px 26px", textAlign: "center", zIndex: 12 }}>
-        <div style={{ display: "inline-block", background: style.color, color: "#fff", border: "3px solid var(--ink)", borderRadius: 999, padding: "3px 22px", fontSize: 20, fontWeight: 1000, letterSpacing: "0.04em" }}>
-          {style.emoji} {style.tag}
+        <div className="anim-rise" style={{ position: "absolute", left: 32, top: 196, width: 472, fontSize: 23, fontWeight: 600, lineHeight: 27 / 23, color: INK.body, whiteSpace: "pre-line" }}>
+          {"Команда прошла маршрут\nи забрала подписанные акты."}
         </div>
-        <div style={{ fontSize: 52, fontWeight: 1000, lineHeight: 1.08, marginTop: 8, color: style.color }}>{f.headline}</div>
-        <div style={{ fontSize: 23, fontWeight: 800, lineHeight: 1.3, color: "#334155", marginTop: 8 }}>{f.description}</div>
-      </div>
+      </Panel>
 
-      <button className="comic-btn anim-pop" type="button" onClick={onRestart} style={{ position: "absolute", left: 1584, top: 76, background: "#22C55E", color: "#fff", padding: "16px 26px", fontSize: 25, zIndex: 13 }}>
-        ⟲ СЫГРАТЬ РЕВАНШ
-      </button>
-
-      {/* Prize board */}
-      <div className="comic-card anim-pop" style={{ position: "absolute", left: 560, top: 566, width: 800, padding: "16px 24px 18px", textAlign: "center", zIndex: 12 }}>
-        <div style={{ fontSize: 24, fontWeight: 1000, color: "#B45309" }}>🏆 ВЫЖИВШИЕ ГЕРОИ — ПОЛУЧАЮТ ПРИЗ!</div>
-        {survivors.length > 0 ? (
-          <div style={{ marginTop: 10 }}>
-            {rows.map((row, r) => (
-              <div key={r} style={{ display: "flex", justifyContent: "center" }}>
-                {row.map((p, i) => (
-                  <div key={p.playerId} className="anim-hop" style={{ width: `${100 / cols}%`, display: "flex", flexDirection: "column", alignItems: "center", gap: 2, animationDelay: `${(r * cols + i) * 90}ms` }}>
-                    <Portrait id={p.characterId} size={78} highlight />
-                    <span style={{ fontSize: 17, fontWeight: 1000, lineHeight: 1.1 }}>{p.shortName}</span>
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div style={{ fontSize: 22, fontWeight: 900, marginTop: 8 }}>Все ушли на удалёнку — приз забирает Никита!</div>
-        )}
-      </div>
-
-      {/* Absurd IT awards */}
-      <div style={{ position: "absolute", left: 60, top: 852, width: 1800, display: "flex", gap: 18, justifyContent: "center", zIndex: 12 }}>
-        {f.awards.length === 0 && (
-          <div className="comic-card anim-pop" style={{ padding: "18px 30px", fontSize: 24, fontWeight: 1000 }}>
-            🏅 Номинаций нет — играем без сливов и падений. Редкий случай!
-          </div>
-        )}
-        {f.awards.map((a) => {
-          return (
-            <div key={a.title} className="comic-card anim-pop" style={{ flex: "1 1 0", minWidth: 0, maxWidth: 436, padding: "14px 16px", display: "flex", alignItems: "center", gap: 14 }}>
-              <Portrait id={a.winnerCharacterId ?? "nikita"} size={92} />
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 21, fontWeight: 1000, lineHeight: 1.1 }}>
-                  {a.emoji} «{a.title}»
-                </div>
-                <div style={{ fontSize: 23, fontWeight: 1000, color: "#2563EB", lineHeight: 1.15 }}>{a.winnerName}</div>
-                <div style={{ fontSize: 15, fontWeight: 700, color: "#475569", lineHeight: 1.2 }}>{a.reason}</div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      <Panel x={40} y={628} w={1200} h={64} r={24} bg="#FFF9EA" border="#DFCB9F" className="anim-rise">
+        <Txt x={27} y={15} size={26} color={INK.scene}>
+          Выжившие получают приз. Номинации — всей команде.
+        </Txt>
+      </Panel>
+      <Btn x={1010} y={635} w={201} h={50} r={16} bg="#FFD568" border="#E7B755" bw={1} size={17} onClick={onNext} className="anim-pop" style={{ animationDelay: "240ms" }}>
+        К наградам
+      </Btn>
+      <Confetti active />
     </div>
   );
 }

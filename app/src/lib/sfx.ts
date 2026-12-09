@@ -1,6 +1,16 @@
 // Offline cartoon SFX synthesised with Web Audio — no audio files to download in a restaurant.
 let ctx: AudioContext | null = null;
 let unlocked = false;
+let muted = false;
+
+/** The host's «Выключить звук»: every cue from now on is skipped. */
+export function setSfxMuted(value: boolean) {
+  muted = value;
+}
+
+export function isSfxMuted(): boolean {
+  return muted;
+}
 
 function getCtx(): AudioContext | null {
   if (typeof window === "undefined") return null;
@@ -29,7 +39,7 @@ if (typeof window !== "undefined") {
 
 function tone(freq: number, duration = 0.12, type: OscillatorType = "triangle", gainVal = 0.14, delay = 0, slideTo?: number) {
   const c = getCtx();
-  if (!c || !unlocked) return;
+  if (!c || !unlocked || muted) return;
   try {
     const t0 = c.currentTime + delay;
     const osc = c.createOscillator();

@@ -5,8 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Server } from "socket.io";
 import QRCode from "qrcode";
-import { CHARACTERS, ROUNDS, accName, counted, did, isCaptchaValid } from "../shared/roster.js";
-import { EMPTY_PROGRESS } from "../shared/types.js";
+import { CHARACTERS, ROUNDS, did, formatSec, joinNames, pointsFor } from "../shared/roster.js";
 import type {
   AwardItem,
   CharacterId,
@@ -16,18 +15,24 @@ import type {
   OutcomeInfo,
   PlayerState,
   RoundId,
-  RoundLiveProgress,
-  RoundResult
+  RoundOutcomeType,
+  RoundRow
 } from "../shared/types.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT || 3000);
 
-const MAP_DURATION_MS = 5200;
-const OUTCOME_DURATION_MS = 6800;
+/** How long every beat of the theft scene stays on screen (the host's «Дальше» skips ahead). */
+const INTRO_STEP_MS = [2800, 2600, 2800, 2400, 2600, 2600, 5200];
+/** Everything below auto-advances, so the show never stalls if the host steps away. */
+const ROUTE_MS = 8000;
+const OUTCOME_MS = 16000;
+const RESULTS_MS = 30000;
+const FINALE_MS = 14000;
 const MAX_PLAYERS = CHARACTERS.length;
 const SHOUT_TTL_MS = 5000;
+const TICK_MS = 200;
 
 function getLanIp(): string {
   const nets = os.networkInterfaces();
@@ -96,16 +101,14 @@ function freshPlayer(charId: CharacterId, playerId: string, isBot: boolean): Pla
     shortName: def.shortName,
     accName: def.accName,
     female: def.female,
-    photoUrl: def.photoUrl,
     portraitUrl: def.portraitUrl,
-    accent: def.accent,
     alive: true,
     connected: true,
     isBot,
     eliminatedInRound: null,
     eliminatedReason: null,
-    wasDecider: false,
-    stats: { savedCount: 0, betrayedCount: 0, shoutsCount: 0 }
+    score: 0,
+    stats: { finishes: 0, lastFinishes: 0, shoutsCount: 0, trapped: 0, totalSec: 0 }
   };
 }
 
@@ -114,21 +117,26 @@ const state: GameState = {
   paused: false,
   currentRound: null,
   roundMeta: null,
-  deciderId: null,
-  activePlayerIds: [],
+  trappedIds: [],
   playerStatuses: {},
-  target1Id: null,
-  target2Id: null,
+  roundTimes: {},
   timerLeft: 0,
   timerTotal: 0,
+  puzzleSeed: 0,
   introStep: 0,
   players: [],
   reactions: [],
-  liveProgress: { ...EMPTY_PROGRESS },
   lastOutcome: null,
   finale: null,
-  joinUrl: envPublicUrl ? `${envPublicUrl.replace(/\/$/, "")}/play` : ""
+  joinUrl: envPublicUrl ? `${envPublicUrl.replace(/\/$/, "")}/play` : "",
+  hostMuted: false
 };
+
+// Round clock: everything is derived from one start stamp, so pauses and timer skips stay exact.
+let roundStartedAt = 0;
+let pausedAt = 0;
+let pausedMs = 0;
+let firstDone: { playerId: string; sec: number } | null = null;
 
 const socketToPlayer = new Map<string, string>();
 const lastShoutAt = new Map<string, number>();
@@ -140,16 +148,12 @@ function schedule(name: string, fn: () => void, ms: number) {
   timers.set(name, setTimeout(fn, ms));
 }
 
-function cancel(name: string) {
-  const t = timers.get(name);
-  if (t) clearTimeout(t);
-  timers.delete(name);
-}
-
-function clearRoundTimers() {
+/** Cancel one timer, every timer whose name starts with the prefix, or all of them. */
+function cancel(prefix = "") {
   for (const name of [...timers.keys()]) {
-    if (name === "tick" || name === "auto" || name === "botProgress" || name === "botResolve" || name.startsWith("botDone:")) {
-      cancel(name);
+    if (name.startsWith(prefix)) {
+      clearTimeout(timers.get(name));
+      timers.delete(name);
     }
   }
 }
@@ -169,394 +173,367 @@ function getAlivePlayers(): PlayerState[] {
   return state.players.filter((p) => p.alive);
 }
 
-function pickRoundRoles() {
-  const alive = getAlivePlayers();
-  if (alive.length === 0) return;
+function playersOf(ids: (string | null | undefined)[]): PlayerState[] {
+  return ids.map((id) => getPlayer(id)).filter((p): p is PlayerState => Boolean(p));
+}
 
-  // Trap 2 colleagues when 4+ players are alive; trap only 1 when fewer than 4 are alive.
+function elapsedSec(): number {
+  const pausedNow = state.paused ? Date.now() - pausedAt : 0;
+  return Math.max(0, (Date.now() - roundStartedAt - pausedMs - pausedNow) / 1000);
+}
+
+// ---- Show flow ------------------------------------------------------------------------------------
+
+/** «Украли акты» — seven beats that play by themselves. */
+function startIntro() {
+  cancel();
+  Object.assign(state, {
+    phase: "intro",
+    paused: false,
+    currentRound: null,
+    roundMeta: null,
+    trappedIds: [],
+    playerStatuses: {},
+    roundTimes: {},
+    timerLeft: 0,
+    timerTotal: 0,
+    introStep: 0,
+    lastOutcome: null,
+    finale: null,
+    reactions: []
+  } as Partial<GameState>);
+  timesTargeted.clear();
+  broadcastState();
+  schedule("intro", () => nextIntroStep(), INTRO_STEP_MS[0]);
+}
+
+function nextIntroStep() {
+  if (state.phase !== "intro") return;
+  if (state.introStep >= INTRO_STEP_MS.length - 1) {
+    startRoute(1);
+    return;
+  }
+  state.introStep += 1;
+  broadcastState();
+  schedule("intro", () => nextIntroStep(), INTRO_STEP_MS[state.introStep]);
+}
+
+/** «Четыре ловушки до актов» — the route board before a round. */
+function startRoute(roundId: RoundId) {
+  cancel();
+  Object.assign(state, {
+    phase: "route",
+    paused: false,
+    currentRound: roundId,
+    roundMeta: null,
+    trappedIds: [],
+    playerStatuses: {},
+    roundTimes: {},
+    timerLeft: 0,
+    timerTotal: 0,
+    lastOutcome: null
+  } as Partial<GameState>);
+  broadcastState();
+  schedule("route", () => {
+    if (state.phase === "route" && state.currentRound === roundId) startRound(roundId);
+  }, ROUTE_MS);
+}
+
+function pickTrapped(alive: PlayerState[]): PlayerState[] {
+  // Two colleagues are trapped when four or more are alive, otherwise one.
   const trapCount = alive.length >= 4 ? 2 : 1;
-
-  // Pick trapped players from least-targeted so far. If there's only 1 human in the room (solo rehearsal),
-  // keep that human out of the trap so they always get to play the mini-game.
-  const humans = alive.filter((p) => !p.isBot);
-  const trapCandidates = [...alive].sort((a, b) => {
-    if (humans.length === 1) {
-      if (!a.isBot && b.isBot) return 1;
-      if (a.isBot && !b.isBot) return -1;
-    }
+  // Least-targeted first, so the trap moves around the team from round to round.
+  const sorted = [...alive].sort((a, b) => {
     const ta = timesTargeted.get(a.playerId) ?? 0;
     const tb = timesTargeted.get(b.playerId) ?? 0;
     if (ta !== tb) return ta - tb;
     return Math.random() - 0.5;
   });
-
-  const trapped = trapCandidates.slice(0, Math.min(trapCount, Math.max(1, alive.length - 1)));
-  const trappedIds = new Set(trapped.map((p) => p.playerId));
-
-  const p1 = trapped[0] ?? alive[0];
-  const p2 = trapped[1] ?? p1;
-  state.target1Id = p1.playerId;
-  state.target2Id = p2.playerId;
-  timesTargeted.set(p1.playerId, (timesTargeted.get(p1.playerId) ?? 0) + 1);
-  if (p2.playerId !== p1.playerId) {
-    timesTargeted.set(p2.playerId, (timesTargeted.get(p2.playerId) ?? 0) + 1);
-  }
-
-  // Everyone else alive plays the mini-game simultaneously!
-  const active = alive.filter((p) => !trappedIds.has(p.playerId));
-  state.activePlayerIds = active.map((p) => p.playerId);
-  state.playerStatuses = {};
-  for (const p of active) {
-    p.wasDecider = true;
-    state.playerStatuses[p.playerId] = "playing";
-  }
-
-  // Keep deciderId pointing to the first active human (or first active player) for backwards compatibility
-  const lead = active.find((p) => !p.isBot) ?? active[0] ?? alive[0];
-  state.deciderId = lead?.playerId ?? null;
-}
-
-function startMapTransition(nextRound: RoundId) {
-  clearRoundTimers();
-  state.phase = "map";
-  state.currentRound = nextRound;
-  state.roundMeta = null;
-  state.lastOutcome = null;
-  state.activePlayerIds = [];
-  state.playerStatuses = {};
-  state.paused = false;
-  state.timerLeft = 0;
-  state.timerTotal = 0;
-  broadcastState();
-
-  schedule("auto", () => {
-    if (state.phase === "map" && state.currentRound === nextRound) startRound(nextRound);
-  }, MAP_DURATION_MS);
+  const trapped = sorted.slice(0, Math.min(trapCount, alive.length));
+  for (const p of trapped) timesTargeted.set(p.playerId, (timesTargeted.get(p.playerId) ?? 0) + 1);
+  return trapped;
 }
 
 function startRound(roundId: RoundId) {
-  clearRoundTimers();
+  cancel();
   const meta = ROUNDS[roundId];
+  const alive = getAlivePlayers();
+  const trapped = pickTrapped(alive);
   state.phase = "round";
   state.paused = false;
   state.currentRound = roundId;
   state.roundMeta = meta;
+  state.trappedIds = trapped.map((p) => p.playerId);
+  for (const p of trapped) p.stats.trapped += 1;
+  state.playerStatuses = {};
+  state.roundTimes = {};
+  for (const p of alive) state.playerStatuses[p.playerId] = "playing";
   state.timerTotal = meta.durationSec;
   state.timerLeft = meta.durationSec;
-  state.liveProgress = { ...EMPTY_PROGRESS, r2Selected: [] };
-  pickRoundRoles();
+  state.puzzleSeed = Math.floor(Math.random() * 1_000_000);
+  state.lastOutcome = null;
+  roundStartedAt = Date.now();
+  pausedAt = 0;
+  pausedMs = 0;
+  firstDone = null;
   broadcastState();
 
-  const activePlayers = state.activePlayerIds.map((id) => getPlayer(id)).filter((p): p is PlayerState => Boolean(p));
-  const activeHumans = activePlayers.filter((p) => !p.isBot);
-  const activeBots = activePlayers.filter((p) => p.isBot);
-
-  if (activeBots.length > 0) {
-    if (activeHumans.length === 0) {
-      schedule("botProgress", botTick, 900);
-    }
-    // Each bot finishes its own mini-game after a natural delay so the Host TV checkmarks light up live
-    activeBots.forEach((bot, idx) => {
-      const delayMs = 3500 + idx * 1400 + Math.floor(Math.random() * 1800);
-      schedule(
-        `botDone:${bot.playerId}`,
-        () => {
-          if (state.phase !== "round" || state.currentRound !== roundId) return;
-          if (state.playerStatuses[bot.playerId] !== "playing") return;
-          state.playerStatuses[bot.playerId] = "done";
-          bot.stats.savedCount += 1;
-          const allDone = state.activePlayerIds.every((id) => state.playerStatuses[id] === "done");
-          if (allDone) {
-            resolveRound("success", bot.playerId);
-          } else {
-            broadcastState();
-          }
-        },
-        Math.min(delayMs, (meta.durationSec - 3) * 1000)
-      );
-    });
+  // Bots play along: rescuers always make it, a trapped bot now and then misses the timer.
+  for (const bot of alive.filter((p) => p.isBot)) {
+    const stuck = state.trappedIds.includes(bot.playerId) && Math.random() < 0.35;
+    if (stuck) continue;
+    const delayMs = 4500 + Math.random() * 8500;
+    schedule(`bot:${bot.playerId}`, () => {
+      if (state.phase !== "round" || state.currentRound !== roundId) return;
+      if (state.playerStatuses[bot.playerId] === "playing") finishPlayer(bot);
+    }, Math.min(delayMs, (meta.durationSec - 2.5) * 1000));
   }
 
-  schedule("tick", tickSecond, 1000);
+  schedule("tick", tick, TICK_MS);
 }
 
-/** Plausible live telemetry for a bot decider. */
-function botTick() {
-  if (state.phase !== "round" || state.paused) {
-    schedule("botProgress", botTick, 700);
+function tick() {
+  if (state.phase !== "round") return;
+  const elapsed = elapsedSec();
+  if (elapsed >= state.timerTotal) {
+    state.timerLeft = 0;
+    resolveRound("fail");
     return;
   }
-  const lp = state.liveProgress;
-  const r = state.currentRound;
-  if (r === 1 && lp.r1Clicks < 3 && Math.random() < 0.5) lp.r1Clicks += 1;
-  if (r === 1 && Math.random() < 0.12) lp.r1Fakes += 1;
-  if (r === 2 && lp.r2Selected.length < 2 && Math.random() < 0.45) {
-    const nextId = ["crutch", "plantain", "pelmeni", "cup", "cat"][Math.floor(Math.random() * 5)];
-    if (!lp.r2Selected.includes(nextId)) lp.r2Selected = [...lp.r2Selected, nextId];
-  }
-  if (r === 3 && Math.random() < 0.55) {
-    const path = [5, 10, 15, 13];
-    const v = lp.r3Value;
-    lp.r3Taps += 1;
-    if (lp.r3Resets === 0 && Math.random() < 0.12) {
-      lp.r3Value = 0;
-      lp.r3Resets += 1;
-    } else {
-      lp.r3Value = path.includes(v) ? path[Math.min(path.indexOf(v) + 1, path.length - 1)] : 5;
-    }
-  }
-  if (r === 4) {
-    if (lp.r4Traps < 1 && lp.r4ScrollPct > 30 && Math.random() < 0.1) {
-      lp.r4ScrollPct = Math.max(0, lp.r4ScrollPct - 28);
-      lp.r4Traps += 1;
-    } else {
-      lp.r4ScrollPct = Math.min(97, lp.r4ScrollPct + 6 + Math.floor(Math.random() * 9));
-    }
-  }
-  broadcastState();
-  schedule("botProgress", botTick, 650 + Math.random() * 500);
-}
-
-function tickSecond() {
-  if (state.phase !== "round") return;
-  if (!state.paused) {
-    state.timerLeft -= 1;
-    if (state.timerLeft <= 0) {
-      state.timerLeft = 0;
-      broadcastState();
-      resolveRound("fail");
-      return;
-    }
+  const left = Math.ceil(state.timerTotal - elapsed);
+  if (left !== state.timerLeft) {
+    state.timerLeft = left;
     broadcastState();
   }
-  schedule("tick", tickSecond, 1000);
+  schedule("tick", tick, TICK_MS);
 }
 
-function eliminate(player: PlayerState | undefined, roundId: RoundId, reason: string) {
-  if (!player || !player.alive) return;
+/** A player closed the task on their phone. The team wins once everyone has. */
+function finishPlayer(player: PlayerState) {
+  if (state.playerStatuses[player.playerId] !== "playing") return;
+  const sec = Math.round(elapsedSec() * 10) / 10;
+  state.playerStatuses[player.playerId] = "done";
+  state.roundTimes[player.playerId] = sec;
+  player.stats.finishes += 1;
+  player.stats.totalSec = Math.round((player.stats.totalSec + sec) * 10) / 10;
+  if (!firstDone) firstDone = { playerId: player.playerId, sec };
+  const everyoneDone = Object.values(state.playerStatuses).every((s) => s === "done");
+  if (everyoneDone) resolveRound("success");
+  else broadcastState();
+}
+
+function eliminate(player: PlayerState, roundId: RoundId, reason: string) {
   player.alive = false;
   player.eliminatedInRound = roundId;
   player.eliminatedReason = reason;
 }
 
-function resolveRound(result: RoundResult, actorId?: string) {
+const ELIMINATION_REASON: Record<RoundId, (p: PlayerState) => string> = {
+  1: (p) => did(p, "Завис в вечном созвоне", "Зависла в вечном созвоне"),
+  2: (p) => did(p, "Забанен как нейросеть (код 418)", "Забанена как нейросеть (код 418)"),
+  3: (p) => did(p, "Улетел в бэкап (DROP DATABASE)", "Улетела в бэкап (DROP DATABASE)"),
+  4: (p) => did(p, "Уведён на повторный инструктаж ИБ", "Уведена на повторный инструктаж ИБ")
+};
+
+function resolveRound(type: RoundOutcomeType) {
   if (state.phase !== "round" || !state.currentRound) return;
-  clearRoundTimers();
-
+  cancel();
   const roundId = state.currentRound;
-  const decider = getPlayer(actorId ?? state.deciderId);
-  const p1 = getPlayer(state.target1Id);
-  const p2 = getPlayer(state.target2Id);
+  const duration = state.timerTotal;
+  const now = elapsedSec();
+  state.paused = false;
 
-  let eliminated: PlayerState | undefined;
-  let headline = "";
-  let description = "";
+  // Whoever is still playing when the round ends has missed the timer.
+  for (const [pid, status] of Object.entries(state.playerStatuses)) {
+    if (status === "playing") state.playerStatuses[pid] = "failed";
+  }
+  const played = playersOf(Object.keys(state.playerStatuses));
+  const finished = played.filter((p) => state.playerStatuses[p.playerId] === "done");
+  const missed = played.filter((p) => state.playerStatuses[p.playerId] === "failed");
+  const trapped = playersOf(state.trappedIds);
+  const fallen = trapped.filter((p) => !p.alive || state.playerStatuses[p.playerId] === "failed");
 
-  const d = decider?.shortName ?? "Команда";
-  const n1 = p1?.shortName ?? "Коллега";
-  const n2 = p2?.shortName ?? n1;
-  const savedNames = p2 && p2.playerId !== p1?.playerId ? `${n1} и ${n2}` : n1;
-  const multi = state.activePlayerIds.length > 1;
-
-  if (result === "success") {
-    if (!actorId && decider) decider.stats.savedCount += 1;
-    if (roundId === 1) {
-      headline = "ВСЕ СОЗВОНЫ ОТКЛОНЕНЫ!";
-      description = multi
-        ? `Вся команда справилась и поймала убегающий крестик! ${savedNames} вырвались из календаря!`
-        : `${d} ${did(decider, "поймал", "поймала")} убегающий синий крестик! ${savedNames} на свободе!`;
-    } else if (roundId === 2) {
-      headline = "ВЫ ТОЧНО НЕ НЕЙРОСЕТЬ!";
-      description = multi
-        ? `Вся команда прошла капчу ФГИС ТП — прод держится на костылях, ${savedNames} спасены!`
-        : `${d} ${did(decider, "прошёл", "прошла")} капчу ФГИС ТП — команда идёт дальше!`;
-    } else if (roundId === 3) {
-      headline = "СТАБИЛЬНОСТЬ 13 — БАЗА СПАСЕНА!";
-      description = multi
-        ? `Все игроки выставили ровно 13 и остановили DROP DATABASE! Вперёд, к логову Муляжа!`
-        : `${d} ${did(decider, "остановил", "остановила")} DROP DATABASE в последнюю секунду!`;
-    } else {
-      headline = "АКТЫ ФГИС ТП СПАСЕНЫ!";
-      description = multi
-        ? `Вся команда доскроллила 47-й том ИБ и выхватила акты прямо из рук Мистера Муляжа!`
-        : `${d} ${did(decider, "долетел", "долетела")} до конца 47-го тома и ${did(decider, "выхватил", "выхватила")} акты!`;
-    }
-  } else if (result === "betrayal") {
-    if (decider) decider.stats.betrayedCount += 1;
-    eliminated = p1 && p1.alive ? p1 : p2;
-    if (eliminated) {
-      if (roundId === 1) {
-        eliminate(eliminated, roundId, did(eliminated, "Улетел в срочный созвон до полуночи", "Улетела в срочный созвон до полуночи"));
-        headline = `${eliminated.shortName.toUpperCase()} ${did(eliminated, "ДОБАВЛЕН", "ДОБАВЛЕНА")} В КОПИЮ!`;
-        description = `${d} ${did(decider, "принял", "приняла")} приглашение ради команды — ${eliminated.shortName} теперь на бесконечном дейлике!`;
-      } else if (roundId === 2) {
-        eliminate(eliminated, roundId, did(eliminated, "Забанен как нейросеть (код 418)", "Забанена как нейросеть (код 418)"));
-        headline = `${eliminated.shortName.toUpperCase()} — ОФИЦИАЛЬНО РОБОТ!`;
-        description = `${d} ${did(decider, "подставил", "подставила")} коллегу вместо капчи. ${eliminated.shortName} уходит в карантин ботов!`;
-      } else if (roundId === 3) {
-        eliminate(eliminated, roundId, did(eliminated, "Попал под пятничный деплой", "Попала под пятничный деплой"));
-        headline = "ДЕПЛОЙ В ПЯТНИЦУ!";
-        description = `${d} ${did(decider, "нажал", "нажала")} красную кнопку — прод рухнул прямо на ${accName(eliminated)}, зато дверь открыта!`;
-      } else {
-        eliminate(eliminated, roundId, did(eliminated, "Уведён отделом ИБ на повторный инструктаж", "Уведена отделом ИБ на повторный инструктаж"));
-        headline = `ПОДПИСАНО ЗА ${accName(eliminated).toUpperCase()}!`;
-        description = `${d} ${did(decider, "схитрил", "схитрила")} в самом финале — отдел ИБ уводит ${accName(eliminated)}, а акты наши!`;
-      }
-    } else {
-      headline = "ОШИБКА 404: КОЛЛЕГА НЕ НАЙДЕН!";
-      description = `${d} нажал красную кнопку, но сливать уже некого — команда и так поредела.`;
-    }
-  } else {
-    eliminated = roundId === 4 ? decider : p2 && p2.alive ? p2 : p1;
-    if (eliminated) {
-      if (roundId === 1) {
-        eliminate(eliminated, roundId, "Засосало в синк без повестки");
-        headline = "ВРЕМЯ ВЫШЛО — СОЗВОН НАЧАЛСЯ!";
-        description = `Окна календаря победили! ${eliminated.shortName} проваливается в вечный созвон на удалёнке!`;
-      } else if (roundId === 2) {
-        eliminate(eliminated, roundId, "Ошибка 418: Я чайник");
-        headline = "КАПЧА ПРОВАЛЕНА (КОД 418)!";
-        description = `Система посчитала команду ботами — ${eliminated.shortName} ${did(eliminated, "отправлен", "отправлена")} в бан на удалёнку!`;
-      } else if (roundId === 3) {
-        eliminate(eliminated, roundId, "Улетел в бэкап (DROP DATABASE)");
-        headline = "DROP DATABASE СРАБОТАЛ!";
-        description = `Люк открылся! ${eliminated.shortName} улетает в ночной бэкап, остальные бегут дальше!`;
-      } else {
-        eliminate(eliminated, roundId, did(eliminated, "Завис на 47-м томе ИБ", "Зависла на 47-м томе ИБ"));
-        headline = "РЕГЛАМЕНТ ИБ СЛИШКОМ ДЛИННЫЙ!";
-        description = `Отдел ИБ забирает ${accName(eliminated)} на повторный инструктаж, но остальные успевают выхватить акты!`;
-      }
-    } else {
-      headline = "ОШИБКА 418: Я ЧАЙНИК!";
-      description = "Таймер сгорел, но падать уже некому — команда держится из последних сил.";
-    }
+  const times = [...finished].sort((a, b) => state.roundTimes[a.playerId] - state.roundTimes[b.playerId]);
+  const rows: RoundRow[] = [...times, ...missed].map((p) => {
+    const done = state.playerStatuses[p.playerId] === "done";
+    const place = done ? times.indexOf(p) + 1 : null;
+    const points = done ? pointsFor(state.roundTimes[p.playerId], duration) : 0;
+    p.score += points;
+    if (done && place === times.length && times.length > 1) p.stats.lastFinishes += 1;
+    return { playerId: p.playerId, timeSec: done ? state.roundTimes[p.playerId] : null, points, place, eliminated: false };
+  });
+  for (const p of fallen) {
+    if (p.alive) eliminate(p, roundId, ELIMINATION_REASON[roundId](p));
+    const row = rows.find((r) => r.playerId === p.playerId);
+    if (row) row.eliminated = true;
   }
 
-  const outcome: OutcomeInfo = {
-    roundId,
-    type: result,
-    headline,
-    description,
-    eliminatedPlayerId: eliminated && !eliminated.alive ? eliminated.playerId : null,
-    eliminatedPlayerName: eliminated && !eliminated.alive ? eliminated.shortName : null,
-    deciderName: d
-  };
-
+  const lead = firstDone ? getPlayer(firstDone.playerId) : undefined;
+  const outcome = buildOutcome(type, roundId, trapped, fallen, lead, firstDone?.sec ?? null, rows);
   state.lastOutcome = outcome;
   state.phase = "outcome";
-  state.paused = false;
   broadcastState();
-
-  schedule("auto", () => {
-    if (state.phase === "outcome") advanceAfterOutcome();
-  }, OUTCOME_DURATION_MS);
+  schedule("outcome", () => {
+    if (state.phase === "outcome") showResults();
+  }, OUTCOME_MS);
 }
 
-function advanceAfterOutcome() {
-  clearRoundTimers();
+/**
+ * Words of the outcome card. `\n` is the line break the TV card is designed around:
+ * two lines in the scene plate of rounds 2–4, one line under the headline in round 1.
+ */
+function buildOutcome(
+  type: RoundOutcomeType,
+  roundId: RoundId,
+  trapped: PlayerState[],
+  fallen: PlayerState[],
+  lead: PlayerState | undefined,
+  leadSec: number | null,
+  rows: RoundRow[]
+): OutcomeInfo {
+  const leadLine = lead && leadSec !== null ? `${did(lead, "Первым", "Первой")} задачу закрыл${lead.female ? "а" : ""} ${lead.shortName} · ${formatSec(leadSec)}` : "Все задачи закрыты";
+  const all = joinNames(trapped);
+  const gone = joinNames(fallen);
+  const someLeft = fallen.length > 0;
+  const leaves = `${gone} ${fallen.length > 1 ? "выбывают" : "выбывает"}.`;
+  const keepGoing = "Остальные продолжают.";
+  const base = { roundId, type, eliminatedIds: fallen.map((p) => p.playerId), firstDoneId: lead?.playerId ?? null, firstDoneSec: leadSec, rows };
+
+  if (type === "success") {
+    if (roundId === 1) {
+      const headline = trapped.length === 0 ? "Ловушка открылась" : trapped.length === 1 ? `${all} ${trapped[0].female ? "свободна" : "свободен"}` : `${all} свободны`;
+      return { ...base, headline, sub: leadLine, skippy: "Задачи закрыты! Посмотрим, кто справился быстрее всех." };
+    }
+    const headline = roundId === 2 ? "Вы точно\nнаш человек" : roundId === 3 ? "Прод\nзапустился" : "Замечания\nпойманы";
+    const sub = roundId === 4 ? "Акты у команды. Приз получают\nвыжившие игроки." : "Команда проходит дальше\nполным составом.";
+    return { ...base, headline, sub, skippy: "Все справились! Посмотрим, кто был быстрее всех." };
+  }
+
+  if (roundId === 1) {
+    return {
+      ...base,
+      headline: "Время вышло",
+      sub: someLeft ? `${all} всё ещё в завале созвонов` : "Задачи остались открытыми",
+      skippy: "Смотрим, кто успел закрыть задачу до тайм-аута."
+    };
+  }
+  if (roundId === 2) {
+    const banned = fallen.length > 1 ? "забанены" : fallen[0]?.female ? "забанена" : "забанен";
+    return {
+      ...base,
+      headline: someLeft ? `${gone}\n${banned}` : "Капча\nне пройдена",
+      sub: someLeft ? `${leaves}\n${keepGoing}` : `Никто не выбыл.\n${keepGoing}`,
+      skippy: "Капча не поддалась. Смотрим, кто успел до тайм-аута."
+    };
+  }
+  if (roundId === 3) {
+    return {
+      ...base,
+      headline: "Прод\nне запустился",
+      sub: someLeft ? `${leaves}\n${keepGoing}` : "Серверы остались\nотключены.",
+      skippy: "Прод так и не встал. Смотрим, кто успел до тайм-аута."
+    };
+  }
+  return {
+    ...base,
+    headline: "Не все замечания\nперехвачены",
+    sub: someLeft ? `${leaves}\nИтоги раунда — в таблице.` : "Часть замечаний дошла до заказчика.\nИтоги раунда — в таблице.",
+    skippy: "Часть замечаний ушла заказчику. Смотрим, кто успел до тайм-аута."
+  };
+}
+
+/** «Результаты раунда» — the time-and-points table. */
+function showResults() {
+  if (state.phase !== "outcome") return;
+  cancel();
+  state.phase = "results";
+  broadcastState();
+  schedule("results", () => {
+    if (state.phase === "results") advanceAfterResults();
+  }, RESULTS_MS);
+}
+
+function advanceAfterResults() {
   const current = state.currentRound ?? 1;
-  if (current >= 4 || getAlivePlayers().length <= 1) {
-    finishGame();
-  } else {
-    startMapTransition((current + 1) as RoundId);
-  }
+  if (current >= 4 || getAlivePlayers().length === 0) finishGame();
+  else startRoute((current + 1) as RoundId);
 }
 
+/**
+ * «Акты вернулись!» — the survivors take the acts back from Муляж.
+ *
+ * The board of the mockup always shows four nominations, so every title has a second criterion
+ * for the nights when the obvious winner is missing (nobody eliminated, nobody shouted): each
+ * one goes to a colleague who has no title yet.
+ */
 function finishGame() {
-  clearRoundTimers();
+  cancel();
   const survivors = getAlivePlayers();
-  const last = state.lastOutcome;
-  const endedEarly = (state.currentRound ?? 1) < 4;
-
-  let ending: FinaleInfo["ending"] = "perfect";
-  let headline = "ГОСТ И ИБ ТОРЖЕСТВУЮТ!";
-  let description =
-    "Мистер Муляж повержен и отправлен читать ГОСТы. Подписанные акты ФГИС ТП вернулись команде!";
-
-  if (last?.type === "betrayal") {
-    ending = "betrayal";
-    headline = "ПОБЕДА ЛЮБОЙ ЦЕНОЙ!";
-    description =
-      "Акты ФГИС ТП вырваны у Мистера Муляжа… пусть и ценой коллег, сосланных в отдел ИБ. Муляж повержен!";
-  } else if (last?.type === "fail" || survivors.length === 0) {
-    ending = "chaotic";
-    headline = "АКТЫ — ПО КОПИИ!";
-    description = endedEarly
-      ? "Команда поредела раньше времени, но выжившие выхватили акты из лап Муляжа. Приз делится на всех!"
-      : "Регламент ИБ так и не дочитан, но выжившие выхватили акты и делят приз. Муляж рвёт том 47 на куски!";
-  }
-
   const awards: AwardItem[] = [];
   const taken = new Set<string>();
-  const award = (title: string, emoji: string, pick: PlayerState[] | undefined, reason: (p: PlayerState) => string) => {
-    const winner = pick?.find((p) => !taken.has(p.playerId));
+  const award = (title: string, pick: PlayerState[] | undefined, fallback: PlayerState[] = []) => {
+    const winner = pick?.find((p) => !taken.has(p.playerId)) ?? fallback.find((p) => !taken.has(p.playerId));
     if (!winner) return;
     taken.add(winner.playerId);
-    awards.push({
-      title,
-      emoji,
-      winnerName: winner.name,
-      winnerCharacterId: winner.characterId,
-      reason: reason(winner)
-    });
+    awards.push({ title, winnerName: winner.name, winnerCharacterId: winner.characterId });
   };
-  const byStat = (key: "savedCount" | "betrayedCount" | "shoutsCount") =>
-    [...state.players].filter((p) => p.stats[key] > 0).sort((a, b) => b.stats[key] - a.stats[key]);
-
-  if (state.players.length > 0) {
-    award(
-      "Повелитель костылей",
-      "🏆",
-      byStat("savedCount"),
-      (p) => `Честно ${did(p, "прошёл", "прошла")} бесячий UX (${counted(p.stats.savedCount, "раз", "раза", "раз")})`
-    );
-    award(
-      "Деплой в пятницу",
-      "😈",
-      byStat("betrayedCount"),
-      (p) => `Не ${did(p, "дрогнул", "дрогнула")} и ${did(p, "слил", "слила")} коллегу (${counted(p.stats.betrayedCount, "раз", "раза", "раз")})`
-    );
-    const firstOut = [...state.players]
+  const byStat = (key: "finishes" | "lastFinishes" | "shoutsCount" | "trapped" | "totalSec", list: PlayerState[] = state.players) =>
+    [...list].sort((a, b) => b.stats[key] - a.stats[key] || b.score - a.score);
+  const rich = [...state.players].sort((a, b) => b.score - a.score);
+  award("Повелитель костылей", [...survivors].sort((a, b) => b.score - a.score), rich);
+  award(
+    "Официально робот",
+    [...state.players]
       .filter((p) => !p.alive && p.eliminatedInRound !== null)
-      .sort((a, b) => (a.eliminatedInRound ?? 99) - (b.eliminatedInRound ?? 99));
-    award("Официально робот", "🤖", firstOut, (p) => p.eliminatedReason || did(p, "Ушёл на удалёнку первым", "Ушла на удалёнку первой"));
-    award(
-      "Диванный тимлид",
-      "📢",
-      byStat("shoutsCount"),
-      (p) => `Накидал${p.female ? "а" : ""} ${counted(p.stats.shoutsCount, "ценный совет", "ценных совета", "ценных советов")} с телефона`
-    );
-  }
+      .sort((a, b) => (a.eliminatedInRound ?? 99) - (b.eliminatedInRound ?? 99)),
+    // nobody was banned: the colleague who fell into the traps most often
+    byStat("trapped", rich.filter((p) => p.stats.trapped > 0))
+  );
+  // nobody shouted from the couch: the survivor who got here on the team's coat-tails
+  award("Диванный тимлид", byStat("shoutsCount", state.players.filter((p) => p.stats.shoutsCount > 0)), [...survivors].sort((a, b) => a.score - b.score));
+  award("Дедлайн в пятницу", byStat("lastFinishes", state.players.filter((p) => p.stats.lastFinishes > 0)), byStat("totalSec"));
 
-  state.finale = { ending, headline, description, survivors, awards };
+  state.finale = { survivors, awards, teamScore: state.players.reduce((sum, p) => sum + p.score, 0) };
   state.phase = "finale";
+  broadcastState();
+  schedule("finale", () => {
+    if (state.phase === "finale") showAwards();
+  }, FINALE_MS);
+}
+
+/** «Доска почёта» — survivors and nominations. */
+function showAwards() {
+  if (state.phase !== "finale") return;
+  cancel();
+  state.phase = "awards";
   broadcastState();
 }
 
 function resetGame(keepPlayers = true) {
-  clearRoundTimers();
-  state.phase = "lobby";
-  state.paused = false;
-  state.currentRound = null;
-  state.roundMeta = null;
-  state.deciderId = null;
-  state.activePlayerIds = [];
-  state.playerStatuses = {};
-  state.target1Id = null;
-  state.target2Id = null;
-  state.timerLeft = 0;
-  state.timerTotal = 0;
-  state.introStep = 0;
-  state.reactions = [];
-  state.liveProgress = { ...EMPTY_PROGRESS, r2Selected: [] };
-  state.lastOutcome = null;
-  state.finale = null;
+  cancel();
+  Object.assign(state, {
+    phase: "lobby",
+    paused: false,
+    currentRound: null,
+    roundMeta: null,
+    trappedIds: [],
+    playerStatuses: {},
+    roundTimes: {},
+    timerLeft: 0,
+    timerTotal: 0,
+    puzzleSeed: 0,
+    introStep: 0,
+    reactions: [],
+    lastOutcome: null,
+    finale: null
+  } as Partial<GameState>);
   timesTargeted.clear();
+  firstDone = null;
 
   if (keepPlayers) {
     state.players = state.players
       .filter((p) => !p.isBot)
-      .map((p) => ({ ...p, ...freshPlayer(p.characterId, p.playerId, false), connected: p.connected }));
+      .map((p) => ({ ...freshPlayer(p.characterId, p.playerId, false), connected: p.connected }));
   } else {
     state.players = [];
     socketToPlayer.clear();
@@ -564,28 +541,16 @@ function resetGame(keepPlayers = true) {
   broadcastState();
 }
 
-/** Clamp whatever the decider's phone sends so a glitchy client cannot corrupt the show. */
-function sanitizeProgress(patch: Record<string, unknown>, current: RoundLiveProgress, round: RoundId): RoundLiveProgress {
-  const num = (v: unknown, lo: number, hi: number, fallback: number) =>
-    typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : fallback;
-  const next = { ...current, r2Selected: [...current.r2Selected] };
-  if (round === 1) {
-    if ("r1Clicks" in patch) next.r1Clicks = num(patch.r1Clicks, 0, 3, current.r1Clicks);
-    if ("r1Fakes" in patch) next.r1Fakes = num(patch.r1Fakes, 0, 99, current.r1Fakes);
-  } else if (round === 2) {
-    if (Array.isArray(patch.r2Selected)) {
-      next.r2Selected = [...new Set(patch.r2Selected.filter((x): x is string => typeof x === "string"))].slice(0, 2);
+/** The host's manual outcome: rescue everyone still playing, or end the round here. */
+function forceResolve(result: RoundOutcomeType) {
+  if (state.phase !== "round" || !state.currentRound) return;
+  if (result === "success") {
+    for (const p of playersOf(Object.keys(state.playerStatuses))) {
+      if (state.playerStatuses[p.playerId] === "playing") finishPlayer(p);
     }
-    if ("r2Tries" in patch) next.r2Tries = num(patch.r2Tries, 0, 99, current.r2Tries);
-  } else if (round === 3) {
-    if ("r3Value" in patch) next.r3Value = num(patch.r3Value, 0, 20, current.r3Value);
-    if ("r3Taps" in patch) next.r3Taps = num(patch.r3Taps, 0, 99, current.r3Taps);
-    if ("r3Resets" in patch) next.r3Resets = num(patch.r3Resets, 0, 99, current.r3Resets);
-  } else if (round === 4) {
-    if ("r4ScrollPct" in patch) next.r4ScrollPct = num(patch.r4ScrollPct, 0, 100, current.r4ScrollPct);
-    if ("r4Traps" in patch) next.r4Traps = num(patch.r4Traps, 0, 99, current.r4Traps);
+    return;
   }
-  return next;
+  resolveRound("fail");
 }
 
 // API: QR code generator (auto-uses the public address of this request unless the host set a tunnel link)
@@ -596,13 +561,18 @@ app.get("/api/qr", async (req, res) => {
       width: 480,
       margin: 2,
       errorCorrectionLevel: "M",
-      color: { dark: "#1E2430", light: "#FFFFFF" }
+      color: { dark: "#1E3650", light: "#FFF8E6" }
     });
     res.setHeader("Cache-Control", "no-store");
     res.json({ url, dataUrl });
   } catch {
     res.status(500).json({ error: "QR generation failed" });
   }
+});
+
+app.get("/api/health", (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json({ ok: true, phase: state.phase, round: state.currentRound, players: state.players.length });
 });
 
 // Socket.IO handlers
@@ -623,7 +593,7 @@ io.on("connection", (socket) => {
     "player:join",
     (
       payload: { playerId: string; characterId: CharacterId },
-      ack?: (resp: { ok: boolean; error?: string; player?: PlayerState }) => void
+      ack?: (resp: { ok: boolean; error?: string; spectator?: boolean }) => void
     ) => {
       const playerId = typeof payload?.playerId === "string" ? payload.playerId.slice(0, 64) : "";
       const charDef = CHARACTERS.find((c) => c.id === payload?.characterId);
@@ -637,12 +607,12 @@ io.on("connection", (socket) => {
       if (existingById) {
         bindPlayer(existingById);
         broadcastState();
-        ack?.({ ok: true, player: existingById });
+        ack?.({ ok: true });
         return;
       }
 
       if (state.phase !== "lobby") {
-        ack?.({ ok: false, error: "Игра уже идёт — болей за команду!", spectator: true } as never);
+        ack?.({ ok: false, error: "Игра уже идёт — болей за команду!", spectator: true });
         return;
       }
 
@@ -650,24 +620,11 @@ io.on("connection", (socket) => {
       if (taken) {
         if (taken.isBot || !taken.connected) {
           // Take over a bot or a disconnected slot.
-          const fresh = { ...freshPlayer(payload.characterId, playerId, false), alive: taken.alive };
-          if (!taken.alive) {
-            fresh.eliminatedInRound = taken.eliminatedInRound;
-            fresh.eliminatedReason = taken.eliminatedReason;
-          }
+          const fresh = freshPlayer(payload.characterId, playerId, false);
           state.players = state.players.map((p) => (p === taken ? fresh : p));
-          if (state.deciderId === taken.playerId) state.deciderId = fresh.playerId;
-          if (state.target1Id === taken.playerId) state.target1Id = fresh.playerId;
-          if (state.target2Id === taken.playerId) state.target2Id = fresh.playerId;
-          if (state.activePlayerIds.includes(taken.playerId)) {
-            state.activePlayerIds = state.activePlayerIds.map((id) => (id === taken.playerId ? fresh.playerId : id));
-            const st = state.playerStatuses[taken.playerId];
-            delete state.playerStatuses[taken.playerId];
-            state.playerStatuses[fresh.playerId] = st ?? "playing";
-          }
           bindPlayer(fresh);
           broadcastState();
-          ack?.({ ok: true, player: fresh });
+          ack?.({ ok: true });
           return;
         }
         ack?.({ ok: false, error: `${charDef.shortName} уже ${did(charDef, "занят", "занята")}!` });
@@ -675,7 +632,7 @@ io.on("connection", (socket) => {
       }
 
       if (state.players.length >= MAX_PLAYERS) {
-        ack?.({ ok: false, error: "Команда уже укомплектована — болей за своих!", spectator: true } as never);
+        ack?.({ ok: false, error: "Команда уже укомплектована — болей за своих!", spectator: true });
         return;
       }
 
@@ -683,61 +640,31 @@ io.on("connection", (socket) => {
       state.players.push(newPlayer);
       bindPlayer(newPlayer);
       broadcastState();
-      ack?.({ ok: true, player: newPlayer });
+      ack?.({ ok: true });
     }
   );
 
   // Auto-reconnect by saved playerId (screen unlock, network drop, page reload)
-  socket.on("player:reconnect", (payload: { playerId: string }, ack?: (resp: { ok: boolean; player?: PlayerState }) => void) => {
+  socket.on("player:reconnect", (payload: { playerId: string }, ack?: (resp: { ok: boolean }) => void) => {
     const existing = getPlayer(payload?.playerId);
     if (existing) {
       bindPlayer(existing);
       broadcastState();
-      ack?.({ ok: true, player: existing });
+      ack?.({ ok: true });
     } else {
       ack?.({ ok: false });
     }
   });
 
-  // Live progress updates from any active player so the Host TV mirrors activity in real time
-  socket.on("round:progress", (patch: Record<string, unknown>) => {
+  // A player closed the task on their phone; the team wins only when EVERYONE finishes.
+  // It counts during a pause too: the timer is frozen, so nobody gains an edge — and a task
+  // closed while the host talks must not be lost (the phone shows «Готово» the moment it is sent).
+  socket.on("round:resolve", (payload: { result: string }) => {
     const pid = socketToPlayer.get(socket.id);
-    if (state.phase !== "round" || state.paused || !pid || !state.activePlayerIds.includes(pid) || !state.currentRound) return;
-    if (state.playerStatuses[pid] !== "playing") return;
-    if (!patch || typeof patch !== "object") return;
-    state.liveProgress = sanitizeProgress(patch, state.liveProgress, state.currentRound);
-    broadcastState();
-  });
-
-  // Any active player submits their mini-game result; team wins only when EVERYONE finishes!
-  socket.on("round:resolve", (payload: { result: RoundResult }) => {
-    const pid = socketToPlayer.get(socket.id);
-    if (state.phase !== "round" || !pid || !state.activePlayerIds.includes(pid)) return;
-    if (state.playerStatuses[pid] !== "playing") return;
-    const result = payload?.result;
-    if (result !== "success" && result !== "fail" && result !== "betrayal") return;
-
-    if (result === "betrayal") {
-      resolveRound("betrayal", pid);
-      return;
-    }
-
-    if (result === "fail") {
-      state.playerStatuses[pid] = "failed";
-      resolveRound("fail", pid);
-      return;
-    }
-
-    // Co-op success: mark this player done; win only when ALL active players succeed!
-    state.playerStatuses[pid] = "done";
-    const actor = getPlayer(pid);
-    if (actor) actor.stats.savedCount += 1;
-    const allDone = state.activePlayerIds.every((id) => state.playerStatuses[id] === "done");
-    if (allDone) {
-      resolveRound("success", pid);
-    } else {
-      broadcastState();
-    }
+    if (state.phase !== "round" || !pid || state.playerStatuses[pid] !== "playing") return;
+    if (payload?.result !== "success") return;
+    const player = getPlayer(pid);
+    if (player) finishPlayer(player);
   });
 
   // Eliminated players and the audience shout onto the big screen
@@ -761,11 +688,11 @@ io.on("connection", (socket) => {
       senderName: player ? player.shortName : "ЗАЛ",
       senderCharacterId: player?.characterId ?? null,
       text: cleanText,
-      xPercent: 10 + Math.floor(Math.random() * 70),
+      xPercent: 8 + Math.floor(Math.random() * 62),
       createdAt: now
     };
     state.reactions.push(reaction);
-    if (state.reactions.length > 8) state.reactions.shift();
+    if (state.reactions.length > 6) state.reactions.shift();
     broadcastState();
   });
 
@@ -779,16 +706,17 @@ io.on("connection", (socket) => {
     broadcastState();
   });
 
-  socket.on("host:addBots", (payload?: { fill?: boolean }) => {
+  socket.on("host:addBots", (payload?: { count?: number; fill?: boolean }) => {
     if (state.phase !== "lobby") return;
     const takenIds = new Set(state.players.map((p) => p.characterId));
-    const target = payload?.fill === false ? Math.min(3, MAX_PLAYERS) : MAX_PLAYERS;
+    const wanted = payload?.fill ? MAX_PLAYERS : Math.max(1, Math.min(MAX_PLAYERS, Number(payload?.count) || 1));
+    let added = 0;
     for (const charDef of CHARACTERS) {
-      if (state.players.length >= target) break;
+      if (added >= wanted || state.players.length >= MAX_PLAYERS) break;
       if (takenIds.has(charDef.id)) continue;
-      const bot = freshPlayer(charDef.id, `bot-${charDef.id}`, true);
-      state.players.push(bot);
+      state.players.push(freshPlayer(charDef.id, `bot-${charDef.id}`, true));
       takenIds.add(charDef.id);
+      added += 1;
     }
     broadcastState();
   });
@@ -800,53 +728,59 @@ io.on("connection", (socket) => {
   });
 
   socket.on("host:startGame", () => {
-    if (state.players.length < 2) return;
-    clearRoundTimers();
-    state.players = state.players.map((p) => ({ ...p, wasDecider: false }));
-    timesTargeted.clear();
-    state.phase = "intro";
-    state.introStep = 0;
-    state.currentRound = null;
-    state.roundMeta = null;
-    state.lastOutcome = null;
-    state.finale = null;
-    state.reactions = [];
-    broadcastState();
+    if (state.phase !== "lobby" || state.players.length < 1) return;
+    startIntro();
   });
 
+  /** «Дальше»: the next beat of whatever is on screen. */
   socket.on("host:nextStep", () => {
     if (state.phase === "intro") {
-      if (state.introStep < 2) {
-        state.introStep += 1;
-        broadcastState();
-      } else {
-        startMapTransition(1);
-      }
-    } else if (state.phase === "map" && state.currentRound) {
+      nextIntroStep();
+    } else if (state.phase === "route" && state.currentRound) {
       startRound(state.currentRound);
     } else if (state.phase === "outcome") {
-      advanceAfterOutcome();
+      showResults();
+    } else if (state.phase === "results") {
+      advanceAfterResults();
+    } else if (state.phase === "finale") {
+      showAwards();
     }
+  });
+
+  // No time for the story tonight: straight from the intro to the first route board.
+  socket.on("host:skipIntro", () => {
+    if (state.phase === "intro") startRoute(1);
+  });
+
+  // «Выключить звук» can come from the TV drawer or the /control page; the TV tab obeys.
+  socket.on("host:setMuted", (muted: boolean) => {
+    state.hostMuted = Boolean(muted);
+    broadcastState();
   });
 
   socket.on("host:togglePause", () => {
     if (state.phase !== "round") return;
-    state.paused = !state.paused;
+    if (state.paused) {
+      pausedMs += Date.now() - pausedAt;
+      state.paused = false;
+    } else {
+      pausedAt = Date.now();
+      state.paused = true;
+    }
     broadcastState();
   });
 
-  // Skip the countdown for a frozen phone: jump to the last second.
+  // Skip the countdown for a frozen phone: one second left.
   socket.on("host:skipTimer", () => {
     if (state.phase !== "round") return;
+    const remaining = state.timerTotal - elapsedSec();
+    if (remaining > 1) roundStartedAt -= (remaining - 1) * 1000;
     state.timerLeft = 1;
     broadcastState();
   });
 
-  // Auto-decide on behalf of a stuck decider.
-  socket.on("host:forceResolve", (result: RoundResult) => {
-    if (state.phase !== "round") return;
-    if (result !== "success" && result !== "fail" && result !== "betrayal") return;
-    resolveRound(result);
+  socket.on("host:forceResolve", (result: string) => {
+    if (result === "success" || result === "fail") forceResolve(result);
   });
 
   socket.on("host:restart", (payload?: { keepPlayers?: boolean }) => {
@@ -867,7 +801,7 @@ io.on("connection", (socket) => {
   });
 });
 
-// SPA fallback for /host, /play, etc.
+// SPA fallback for /host, /play, /control
 app.get("*", (_req, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.sendFile(path.join(distDir, "index.html"));
@@ -876,5 +810,6 @@ app.get("*", (_req, res) => {
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`\n🎮 «Охота за актами ФГИС ТП» запущена!`);
   console.log(`📺 Главный экран (TV):  http://localhost:${PORT}/host`);
+  console.log(`🎛️  Пульт ведущего:     http://localhost:${PORT}/control`);
   console.log(`📱 Телефон игрока:      ${state.joinUrl || lanJoinUrl}\n`);
 });

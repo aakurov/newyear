@@ -1,93 +1,117 @@
-import { useRef, useState } from "react";
-import { CAPTCHA_TILES, isCaptchaValid } from "../../../shared/roster";
-import type { RoundResult } from "../../../shared/types";
-import { socket } from "../../lib/socket";
-import { sfxFail, sfxPop, sfxSuccess } from "../../lib/sfx";
-import type { GameProps } from "./Round1Invites";
+import { useEffect, useRef, useState } from "react";
+import type { GameState } from "../../../shared/types";
+import { CAPTCHA_HINTS, CAPTCHA_SETS, CAPTCHA_TILES } from "../../../shared/games";
+import { sfxClick, sfxFail, sfxSuccess } from "../../lib/sfx";
+import { CheckIcon, Glyph } from "../../components/icons";
+import { SkippyHint } from "./PhoneUi";
+import { useCompactViewport } from "../../lib/hooks";
 
-/** Round 2 — absurd 3×3 captcha. One wrong check is forgiven, the second bans the team. */
-export default function Round2Captcha({ p1Acc, onResolve }: GameProps) {
-  const [selected, setSelected] = useState<string[]>([]);
-  const [tries, setTries] = useState(0);
-  const [note, setNote] = useState<string | null>(null);
-  const done = useRef(false);
+/**
+ * Round 2 «Проверка на нейросеть»: a 3×4 captcha. Three clues, three things; the fourth tap is
+ * refused, and a wrong triple resets the choice with a shake.
+ */
+export default function Round2Captcha({ state, onWin }: { state: GameState; onWin: () => void }) {
+  const compact = useCompactViewport();
+  const set = CAPTCHA_SETS[(state.puzzleSeed ?? 0) % CAPTCHA_SETS.length];
+  const tiles = set.order.map((id) => CAPTCHA_TILES.find((t) => t.id === id)).filter((t): t is (typeof CAPTCHA_TILES)[number] => Boolean(t));
+  const [picked, setPicked] = useState<string[]>([]);
+  const [error, setError] = useState(false);
+  const [shake, setShake] = useState(false);
+  const [hint, setHint] = useState(CAPTCHA_HINTS.start);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
 
+  // The choice is read from a mirror, not from the render: two taps quicker than a frame
+  // must still count as two different tiles.
+  const pickedNow = useRef<string[]>([]);
+  const apply = (next: string[]) => {
+    pickedNow.current = next;
+    setPicked(next);
+  };
   const toggle = (id: string) => {
-    if (done.current) return;
-    sfxPop();
-    const next = selected.includes(id) ? selected.filter((x) => x !== id) : selected.length < 2 ? [...selected, id] : [selected[1], id];
-    setSelected(next);
-    setNote(null);
-    socket.emit("round:progress", { r2Selected: next, r2Tries: tries });
+    if (error) return;
+    sfxClick();
+    const picked = pickedNow.current;
+    if (picked.includes(id)) {
+      const next = picked.filter((p) => p !== id);
+      apply(next);
+      setHint(next.length === 0 ? CAPTCHA_HINTS.start : CAPTCHA_HINTS.picked);
+      return;
+    }
+    if (picked.length >= 3) {
+      setShake(true);
+      setHint(CAPTCHA_HINTS.full);
+      window.setTimeout(() => setShake(false), 450);
+      return;
+    }
+    const next = [...picked, id];
+    apply(next);
+    setHint(next.length === 3 ? CAPTCHA_HINTS.full : CAPTCHA_HINTS.picked);
   };
 
   const check = () => {
-    if (done.current || selected.length !== 2) return;
-    if (isCaptchaValid(selected)) {
-      done.current = true;
+    const picked = pickedNow.current;
+    if (error || picked.length !== 3) return;
+    if (set.answer.every((a) => picked.includes(a))) {
       sfxSuccess();
-      onResolve("success");
+      onWin();
       return;
     }
+    // «Лишний предмет»: the whole choice is dropped, then the player tries again at once.
+    setError(true);
+    setHint(CAPTCHA_HINTS.wrong);
     sfxFail();
-    const nextTries = tries + 1;
-    setTries(nextTries);
-    socket.emit("round:progress", { r2Selected: selected, r2Tries: nextTries });
-    if (nextTries >= 2) {
-      done.current = true;
-      onResolve("fail");
-      return;
-    }
-    setNote("Мимо! «ВЫ РОБОТ?»… Последняя попытка — зал подсказывает!");
-    setSelected([]);
-    socket.emit("round:progress", { r2Selected: [], r2Tries: nextTries });
+    timer.current = window.setTimeout(() => {
+      apply([]);
+      setError(false);
+      setHint(CAPTCHA_HINTS.start);
+    }, 1700);
   };
 
-  const betray = () => {
-    if (done.current) return;
-    done.current = true;
-    sfxFail();
-    onResolve("betrayal");
-  };
+  const done = picked.length === 3;
 
   return (
-    <div className="comic-card anim-pop" style={{ width: "100%", padding: 14, display: "flex", flexDirection: "column", gap: 12 }}>
-      <div style={{ textAlign: "center", lineHeight: 1.2 }}>
-        <div style={{ fontSize: 16, fontWeight: 1000 }}>🤖 Проверка на нейросеть • Капча ФГИС ТП</div>
-        <div style={{ fontSize: 14, fontWeight: 800, color: "#475569", marginTop: 4 }}>Выбери 2 элемента, на которых держится весь прод ФГИС ТП!</div>
+    <>
+      <div className={shake ? "anim-shake" : undefined}>
+        <div className="rt" style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", padding: "0 21px" }}>
+          <h1 className="p-title-md" style={{ padding: 0, margin: 0 }}>
+            Капча ФГИС ТП
+          </h1>
+          <span style={{ flex: "none", fontSize: 14, fontWeight: 800, color: "#245A3D" }}>Набор {(state.puzzleSeed ?? 0) % CAPTCHA_SETS.length + 1}</span>
+        </div>
+        <p className="p-sub-md" style={{ marginTop: 4.4 }}>
+          {set.riddle}
+        </p>
+        <div className={`cap-count${error ? " cap-count-error" : ""}`} key={error ? "err" : "n"} aria-live="polite">
+          <span className="anim-rise" style={{ display: "block" }}>
+            {error ? "Лишний предмет. Выбор сброшен" : `Выбрано ${picked.length} из 3`}
+          </span>
+        </div>
+        <div className={`cap-grid${error ? " anim-shake" : ""}`} style={error ? { transform: "translateX(-4px)" } : undefined}>
+          {tiles.map((tile) => {
+            const on = picked.includes(tile.id);
+            return (
+              <button type="button" key={tile.id} className={`cap-tile${on ? " cap-tile-on" : ""}`} aria-pressed={on} onClick={() => toggle(tile.id)}>
+                <span className={`cap-ico${on ? " anim-pop" : ""}`}>
+                  <Glyph icon={tile.icon} size={compact ? 21 : 25} />
+                </span>
+                <span className="cap-label">{tile.label}</span>
+                {on && (
+                  <span className="cap-tick anim-pop">
+                    <CheckIcon size={14} color="#245A3D" />
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
-
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }} role="group" aria-label="Капча 3 на 3">
-        {CAPTCHA_TILES.map((t) => {
-          const on = selected.includes(t.id);
-          return (
-            <button
-              key={t.id}
-              type="button"
-              className={`comic-btn ${on ? "anim-pop-back" : ""}`}
-              aria-pressed={on}
-              onClick={() => toggle(t.id)}
-              style={{ flexDirection: "column", gap: 4, padding: "10px 2px", minHeight: 96, background: on ? "#FEF08A" : "#fff", borderColor: on ? "#EA580C" : "#1E2430" }}
-            >
-              <span style={{ fontSize: 32, lineHeight: 1 }}>{t.emoji}</span>
-              {/* 11.5px keeps the longest label («финал_2.docx», 86 px at 12px) on one line even on a 375 px phone */}
-              <span style={{ fontSize: 11.5, fontWeight: 1000, lineHeight: 1.15, overflowWrap: "anywhere" }}>{t.label}</span>
-              {on && <span style={{ position: "absolute", right: -8, top: -8, width: 28, height: 28, borderRadius: "50%", background: "#EA580C", color: "#fff", border: "3px solid var(--ink)", display: "grid", placeItems: "center", fontSize: 15, fontWeight: 1000 }}>✓</span>}
-            </button>
-          );
-        })}
+      <div style={{ margin: "0 21px" }}>
+        <button type="button" className="p-btn cap-action" disabled={!done || error} onClick={check}>
+          Проверить три ответа
+        </button>
       </div>
-
-      <div style={{ minHeight: 40, display: "grid", placeItems: "center", textAlign: "center", fontSize: 14, fontWeight: 900, color: "#DC2626", lineHeight: 1.2 }}>
-        {note ?? (tries === 1 ? "Одна ошибка прощена. Вторая — бан (код 418)!" : "Выбрано 2 плитки — жми «Проверить». Ошибёшься дважды — вся команда боты!")}
-      </div>
-
-      <button type="button" className="comic-btn" disabled={selected.length !== 2} onClick={check} style={{ background: "#2563EB", color: "#fff", padding: "14px", fontSize: 18, minHeight: 58 }}>
-        ✅ ПРОВЕРИТЬ ({selected.length}/2)
-      </button>
-      <button type="button" className="comic-btn" onClick={betray} style={{ background: "#F97316", color: "#fff", padding: "13px 12px", fontSize: 14, lineHeight: 1.2, minHeight: 56 }}>
-        😈 Подставить {p1Acc} как бота и пройти без капчи
-      </button>
-    </div>
+      <SkippyHint text={hint} />
+    </>
   );
 }
