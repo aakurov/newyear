@@ -399,6 +399,25 @@ def cmd_manifest() -> None:
             if abs(factor - 1) > 0.004:
                 anim_scale[f"{cid}_{pose}"] = round(factor, 3)
 
+    # The sheet draws every pose of a character at one scale, so a crouched pose is simply
+    # shorter than the `idle` cut-out. The TV stretches a cut-out to the height of its place
+    # on the stage; shown this much smaller, the pose keeps the head it has in `idle`.
+    pose_scale: dict[str, float] = {}
+    for cid in EMPLOYEES:
+        idle = SPRITE_DIR / f"{cid}_idle.png"
+        if not idle.exists():
+            continue
+        with Image.open(idle) as im:
+            ref = im.size[1]
+        for pose in ("panic", "victory"):
+            other = SPRITE_DIR / f"{cid}_{pose}.png"
+            if not other.exists():
+                continue
+            with Image.open(other) as im:
+                factor = im.size[1] / ref
+            if abs(factor - 1) > 0.01:
+                pose_scale[f"{cid}_{pose}"] = round(factor, 3)
+
     def names(folder: Path) -> list[str]:
         return sorted(f.stem for f in folder.glob("*.webp")) if folder.exists() else []
 
@@ -409,6 +428,7 @@ def cmd_manifest() -> None:
         "stills": poses(PUB / "sprites", ".webp"),
         "anim": anim,
         "animScale": anim_scale,
+        "poseScale": pose_scale,
         "bg": sorted(f.name for f in (PUB / "bg").glob("*") if f.is_file()) if (PUB / "bg").exists() else [],
         "bgPhone": names(PUB / "bg" / "phone"),
         "art": names(PUB / "art"),
@@ -430,6 +450,9 @@ def cmd_manifest() -> None:
         "/** Frame-height / figure-height of an animated WebP (1 when the frame matches the static cut-out). */\n"
         "export const animScale = (id: string, pose: string): number =>\n"
         "  (ART.animScale as Record<string, number>)[`${id}_${pose}`] ?? 1;\n"
+        "/** Height of a pose's cut-out relative to the character's `idle` one (a crouched pose is < 1). */\n"
+        "export const poseScale = (id: string, pose: string): number =>\n"
+        "  (ART.poseScale as Record<string, number>)[`${id}_${pose}`] ?? 1;\n"
     )
     (ROOT / "app" / "shared" / "artManifest.ts").write_text(ts, encoding="utf-8")
     print("manifest:", {k: len(v) for k, v in art.items()})

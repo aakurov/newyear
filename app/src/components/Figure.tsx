@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { animScale, hasAnim, hasStill, hasSprite } from "../../shared/artManifest";
+import { animScale, hasAnim, hasStill, hasSprite, poseScale } from "../../shared/artManifest";
 import { animUrl, spriteUrl, stillUrl } from "../../shared/roster";
 import { useReducedMotion } from "../lib/hooks";
 
@@ -44,7 +44,9 @@ export default function Figure({ id, pose, cx, x, top, bottom, h, live = true, f
         : hasAnim(id, pose)
           ? animUrl(id, pose)
           : null;
-  const height = Math.round(h * scale);
+  // A crouched pose is shorter in the sheet than `idle`: at its own scale the head stays the
+  // size it has in `idle`, and the feet stay on the line (the box shrinks from the top).
+  const height = Math.round(h * scale * poseScale(id, pose));
   // Anchored by the feet: a taller loop frame (e.g. arms raised) grows upwards, not downwards.
   const shiftUp = top !== undefined ? height - Math.round(h) : 0;
 

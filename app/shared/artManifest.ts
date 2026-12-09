@@ -149,6 +149,10 @@ export const ART = {
     "tatyana_panic": 1.009,
     "tatyana_victory": 1.153
   },
+  "poseScale": {
+    "lesha_panic": 0.951,
+    "lesha_victory": 0.948
+  },
   "bg": [
     "lobby.jpg",
     "map.jpg",
@@ -242,3 +246,6 @@ export const hasArt = (name: string): boolean => (ART.art as readonly string[]).
 /** Frame-height / figure-height of an animated WebP (1 when the frame matches the static cut-out). */
 export const animScale = (id: string, pose: string): number =>
   (ART.animScale as Record<string, number>)[`${id}_${pose}`] ?? 1;
+/** Height of a pose's cut-out relative to the character's `idle` one (a crouched pose is < 1). */
+export const poseScale = (id: string, pose: string): number =>
+  (ART.poseScale as Record<string, number>)[`${id}_${pose}`] ?? 1;
