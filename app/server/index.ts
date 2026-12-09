@@ -167,18 +167,13 @@ function pickRoundRoles() {
   const alive = getAlivePlayers();
   if (alive.length === 0) return;
 
-  // Prefer a human who has not decided yet, then anyone who has not, then anyone alive.
+  // Prefer a human who has not decided yet, then any human again (with fewer than four people in the
+  // room the bots must not take over — let alone decide the final round by a roll), then anyone who has
+  // not decided, then anyone alive. A rehearsal without a single human still runs on bots alone.
   const humans = alive.filter((p) => !p.isBot);
   const humanPool = humans.filter((p) => !p.wasDecider);
   const anyUnpicked = alive.filter((p) => !p.wasDecider);
-  const pool =
-    humanPool.length > 0
-      ? humanPool
-      : anyUnpicked.length > 0
-        ? anyUnpicked
-        : humans.length > 0
-          ? humans
-          : alive;
+  const pool = humanPool.length > 0 ? humanPool : humans.length > 0 ? humans : anyUnpicked.length > 0 ? anyUnpicked : alive;
 
   const decider = pool[Math.floor(Math.random() * pool.length)];
   decider.wasDecider = true;
