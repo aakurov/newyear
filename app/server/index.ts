@@ -27,9 +27,8 @@ const PORT = Number(process.env.PORT || 3000);
 const INTRO_STEP_MS = [3600, 3400, 3600, 3200, 3400, 3400, 6000];
 /** Everything below auto-advances, so the show never stalls if the host steps away. */
 const ROUTE_MS = 8000;
-/** «Что сделал Муляж» on the phones (the mockup switches it to the rules after 5.5 seconds). */
-const BRIEF_SEC = 5.5;
-const RULES_SEC = 10;
+const BRIEF_SEC = 10;
+const RULES_SEC = 15;
 const OUTCOME_MS = 16000;
 const RESULTS_MS = 30000;
 const FINALE_MS = 14000;
@@ -278,7 +277,7 @@ function startBrief(roundId: RoundId) {
   broadcastState();
 }
 
-/** «Ожидание старта»: the rules and the common ten-second countdown; neither counts as playing time. */
+/** «Ожидание старта»: the rules and the common countdown; neither counts as playing time. */
 function startRules(roundId: RoundId) {
   cancel();
   state.phase = "rules";

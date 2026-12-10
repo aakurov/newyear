@@ -54,7 +54,7 @@ export type GamePhase =
   | "lobby"
   | "intro"
   | "route"
-  /** «Что сделал Муляж» on the phones before a round (5.5 s; «К правилам» shows the rules early) */
+  /** «Что сделал Муляж» on the phones before a round; «К правилам» shows the rules early. */
   | "brief"
   /** «Ожидание старта»: the rules and the common 10-second countdown */
   | "rules"

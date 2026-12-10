@@ -14,9 +14,9 @@ const GAME_ART: Record<RoundId, string[]> = {
 };
 
 /**
- * The two screens before every round: «Что сделал Муляж» (the server keeps it 5.5 seconds; «К правилам»
+ * The two screens before every round: «Что сделал Муляж» (the server sets the duration; «К правилам»
  * shows the rules to this one phone earlier, the start stays common) and «Ожидание старта» — the
- * rules and the ten-second countdown the server runs for everyone.
+ * rules and the shared countdown.
  */
 export default function RoundStart({ state }: { state: GameState }) {
   const round = (state.currentRound ?? 1) as RoundId;
