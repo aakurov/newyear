@@ -24,7 +24,7 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT || 3000);
 
 /** How long every beat of the theft scene stays on screen (the host's «Дальше» skips ahead). */
-const INTRO_STEP_MS = [2800, 2600, 2800, 2400, 2600, 2600, 5200];
+const INTRO_STEP_MS = [3600, 3400, 3600, 3200, 3400, 3400, 6000];
 /** Everything below auto-advances, so the show never stalls if the host steps away. */
 const ROUTE_MS = 8000;
 const RULES_SEC = 10;

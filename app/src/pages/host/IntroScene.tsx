@@ -20,25 +20,23 @@ interface Beat {
   nikita: "holds" | "idle" | "panic" | null;
   /** Mr. Mulyazh's box on the stage, or null while he is out of sight */
   mulyazh: { x: number; y: number; h: number; pose: string } | null;
-  /** The scene is clipped below this line (590 px, so Муляж can vanish behind the dialogue bar) */
-  clipH: number;
   button?: string;
 }
 
 const JUMP = { x: 646, y: 155, h: 277, pose: "jump" };
-const LURK = { x: 16, y: 232, h: 248, pose: "peek" };
-const OFF_LEFT = { ...LURK, y: 600 };
-const OFF_RIGHT = { x: 944, y: 600, h: 260, pose: "peek_left" };
+const LURK = { x: 98, y: 386, h: 196, pose: "peek" };
+const OFF_LEFT = { ...LURK, y: 640 };
+const OFF_RIGHT = { x: 1030, y: 640, h: 220, pose: "peek_left" };
 
 const BEATS: Beat[] = [
-  { title: "Акты у Никиты", skippy: "Держи папку крепче, Никита: это подписанные акты ФГИС ТП!", nikita: "holds", mulyazh: null, clipH: 594 },
-  { title: "Акты у Никиты", skippy: "Слева кто-то шуршит в кустах…", nikita: "idle", mulyazh: LURK, clipH: 594 },
+  { title: "Акты у Никиты", skippy: "Держи папку крепче, Никита: это подписанные акты ФГИС ТП!", nikita: "holds", mulyazh: null },
+  { title: "Акты у Никиты", skippy: "Слева кто-то шуршит в кустах…", nikita: "idle", mulyazh: LURK },
   // The vignette carries both characters: Nikita and Муляж step aside for it.
-  { title: "Муляж украл акты!", skippy: "Муляж выхватил акты! Удирает с папкой — скорее за ним!", nikita: null, mulyazh: null, clipH: 594 },
-  { title: "Муляж украл акты!", skippy: "Прыгнул через тропинку. Папка все еще у него!", nikita: "panic", mulyazh: JUMP, clipH: 594 },
-  { title: "Муляж украл акты!", skippy: "Теперь он за правым кустом!", nikita: "panic", mulyazh: { x: 920, y: 249, h: 313, pose: "peek_left" }, clipH: 594 },
-  { title: "Муляж украл акты!", skippy: "Спрятался вместе с папкой. Пойдем по его следу.", nikita: "panic", mulyazh: { x: 936, y: 449, h: 260, pose: "peek_left" }, clipH: 556 },
-  { title: "Муляж украл акты!", skippy: "След ведет к архиву. Откройте карту и найдите акты.", nikita: "idle", mulyazh: null, clipH: 594, button: "Открыть карту" }
+  { title: "Муляж украл акты!", skippy: "Муляж выхватил акты! Удирает с папкой — скорее за ним!", nikita: null, mulyazh: null },
+  { title: "Муляж украл акты!", skippy: "Прыгнул через тропинку. Папка все еще у него!", nikita: "panic", mulyazh: JUMP },
+  { title: "Муляж украл акты!", skippy: "Теперь он за правым кустом!", nikita: "panic", mulyazh: { ...OFF_RIGHT, y: 377 } },
+  { title: "Муляж украл акты!", skippy: "Спрятался вместе с папкой. Пойдем по его следу.", nikita: "panic", mulyazh: OFF_RIGHT },
+  { title: "Муляж украл акты!", skippy: "След ведет к архиву. Откройте карту и найдите акты.", nikita: "idle", mulyazh: null, button: "Открыть карту" }
 ];
 
 export default function IntroScene({ state, onNext }: { state: GameState; onNext: () => void }) {
@@ -59,7 +57,7 @@ export default function IntroScene({ state, onNext }: { state: GameState; onNext
     <div className="anim-scene" style={{ position: "absolute", inset: 0 }}>
       <Backdrop name="valley" />
 
-      <div style={{ position: "absolute", left: 0, top: 0, width: 1280, height: beat.clipH, overflow: "hidden" }}>
+      <div style={{ position: "absolute", left: 0, top: 0, width: 1280, height: 640, overflow: "hidden" }}>
         {/* Nikita with the folder; a soft shadow keeps him on the path.
             He fades out for the vignette; the pose change brings him back with its own pop. */}
         <div style={{ position: "absolute", inset: 0, opacity: snatch ? 0 : 1, transition: snatch ? "opacity var(--dur-fast) var(--ease-out)" : "none", pointerEvents: "none" }}>
@@ -100,8 +98,8 @@ export default function IntroScene({ state, onNext }: { state: GameState; onNext
           </div>
         </div>
 
-        <img src={BUSH_L} alt="" draggable={false} style={{ position: "absolute", left: 0, top: 390, width: 392, height: 204 }} />
-        <img src={BUSH_R} alt="" draggable={false} style={{ position: "absolute", left: 903, top: 391, width: 387, height: 202 }} />
+        <img src={BUSH_L} alt="" draggable={false} style={{ position: "absolute", left: 54, top: 527, width: 250, height: "auto" }} />
+        <img src={BUSH_R} alt="" draggable={false} style={{ position: "absolute", left: 986, top: 527, width: 250, height: "auto" }} />
 
         {/* «Муляж выхватывает акты»: one illustrated vignette over the scene */}
         <div
