@@ -10,58 +10,42 @@ const LOGO = "/assets/art/title-logo.webp";
 const BUSH_L = "/assets/art/bush-left.webp";
 const BUSH_R = "/assets/art/bush-right.webp";
 
-/** Mr. Mulyazh's patrol: up behind the left bush, one leap over the path, down behind the right one. */
-type Patrol = "hidden" | "rise" | "peekLeft" | "leap" | "peekRight" | "duck";
-const NEXT: Record<Patrol, Patrol> = { hidden: "rise", rise: "peekLeft", peekLeft: "leap", leap: "peekRight", peekRight: "duck", duck: "hidden" };
-const HOLD_MS: Record<Patrol, number> = { hidden: 1500, rise: 700, peekLeft: 3000, leap: 1050, peekRight: 3000, duck: 650 };
-/** Where he stands in each beat: centre x, top and height on the stage, and the cut-out to show. */
-const SPOT: Record<Patrol, { cx: number; top: number; h: number; pose: string }> = {
-  hidden: { cx: 154, top: 372, h: 205, pose: "peek_folder" }, // entirely behind the left bush
-  rise: { cx: 154, top: 232, h: 205, pose: "peek_folder" },
-  peekLeft: { cx: 154, top: 232, h: 205, pose: "peek_folder" },
-  leap: { cx: 834, top: 251, h: 261, pose: "jump" }, // lands behind the right bush
-  peekRight: { cx: 834, top: 251, h: 213, pose: "peek_left" },
-  duck: { cx: 860, top: 400, h: 213, pose: "peek_left" } // entirely behind the right bush
-};
+const PATROL = [
+  { beat: "hidden", ms: 1400 },
+  { beat: "rustle-left", ms: 480 },
+  { beat: "peek-left", ms: 2400 },
+  { beat: "leap", ms: 1000 },
+  { beat: "rustle-right", ms: 480 },
+  { beat: "peek-right", ms: 2400 },
+  { beat: "duck", ms: 420 }
+] as const;
 
-function usePatrol(reduced: boolean): Patrol {
-  const [phase, setPhase] = useState<Patrol>(reduced ? "peekLeft" : "hidden");
+function LobbyPatrol({ reduced }: { reduced: boolean }) {
+  const [step, setStep] = useState(0);
   useEffect(() => {
-    if (reduced) {
-      setPhase("peekLeft");
-      return;
-    }
-    const t = window.setTimeout(() => setPhase(NEXT[phase]), HOLD_MS[phase]);
-    return () => window.clearTimeout(t);
-  }, [phase, reduced]);
-  return phase;
-}
+    if (reduced) return;
+    const timer = window.setTimeout(() => setStep((step + 1) % PATROL.length), PATROL[step].ms);
+    return () => window.clearTimeout(timer);
+  }, [reduced, step]);
 
-function PatrolFigure({ reduced }: { reduced: boolean }) {
-  const phase = usePatrol(reduced);
-  const spot = SPOT[phase];
-  // He only glides while rising, leaping and ducking; the way back to the left bush happens out of sight.
-  const moving = phase === "rise" || phase === "leap" || phase === "duck";
+  const beat = reduced ? "still" : PATROL[step].beat;
+  const isRight = beat === "peek-right" || beat === "duck";
+  const pose = beat === "leap" ? "jump" : isRight ? "peek_left" : "peek_folder";
+  const showMulyazh = beat === "still" || beat.startsWith("peek") || beat === "leap" || beat === "duck";
+
   return (
-    <div
-      style={{
-        position: "absolute",
-        left: spot.cx,
-        top: spot.top,
-        height: spot.h,
-        transform: "translateX(-50%)",
-        transition: moving ? `left ${phase === "leap" ? 1000 : 600}ms var(--ease-in-out), top ${phase === "leap" ? 1000 : 600}ms var(--ease-${phase === "duck" ? "in" : "out"}), height 600ms var(--ease-out)` : "none"
-      }}
-    >
-      <div key={phase} className={phase === "leap" ? "anim-hop" : undefined} style={{ height: "100%" }}>
+    <div className="lobby-patrol" aria-hidden="true">
+      {showMulyazh && (
         <img
-          src={`/assets/sprites/mulyazh_${spot.pose}.webp`}
-          alt="Мистер Муляж"
+          key={beat}
+          src={`/assets/sprites/mulyazh_${pose}.webp`}
+          alt=""
           draggable={false}
-          className={phase === "peekLeft" || phase === "peekRight" ? "fx-bob" : undefined}
-          style={{ display: "block", height: "100%", width: "auto", transformOrigin: "50% 100%" }}
+          className={`lobby-patrol-mulyazh lobby-patrol-${beat}`}
         />
-      </div>
+      )}
+      <img src={BUSH_L} alt="" draggable={false} className={`lobby-bush lobby-bush-left${beat === "rustle-left" ? " lobby-bush-rustle" : ""}`} />
+      <img src={BUSH_R} alt="" draggable={false} className={`lobby-bush lobby-bush-right${beat === "rustle-right" ? " lobby-bush-rustle" : ""}`} />
     </div>
   );
 }
@@ -93,12 +77,7 @@ export default function LobbyScene({
     <div className="anim-scene" style={{ position: "absolute", inset: 0, fontFamily: '"Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif' }}>
       <Backdrop name="valley" />
 
-      {/* the top 460 px are the scene; below it the team bar and the roster take over */}
-      <div style={{ position: "absolute", left: 0, top: 0, width: 1280, height: 460, overflow: "hidden" }}>
-        <PatrolFigure reduced={reduced} />
-        <img src={BUSH_L} alt="" draggable={false} style={{ position: "absolute", left: 10, top: 338, width: 294, height: 176 }} />
-        <img src={BUSH_R} alt="" draggable={false} style={{ position: "absolute", left: 656, top: 338, width: 295, height: 176 }} />
-      </div>
+      <LobbyPatrol reduced={reduced} />
 
       <img src={LOGO} alt="Охота за актами ФГИС ТП" draggable={false} className="anim-pop" style={{ position: "absolute", left: 48, top: 18, width: 640, height: 164, objectFit: "contain" }} />
 
