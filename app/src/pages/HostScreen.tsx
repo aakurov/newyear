@@ -148,8 +148,9 @@ export default function HostScreen() {
   useEffect(() => setSfxMuted(muted), [muted]);
   const music = useRef<HTMLAudioElement>(null);
   const [musicBlocked, setMusicBlocked] = useState(false);
-  const musicEnabled = (phase === "lobby" || phase === "round") && !muted;
-  const musicSource = !phase || phase === "lobby" ? "/assets/audio/lobby.mp3" : "/assets/audio/competition.mp3";
+  const lobbyMusic = !phase || phase === "lobby" || phase === "intro" || phase === "route" || phase === "brief";
+  const musicEnabled = Boolean(phase) && (lobbyMusic || phase === "round") && !muted;
+  const musicSource = lobbyMusic ? "/assets/audio/lobby.mp3" : "/assets/audio/competition.mp3";
   const startMusic = useCallback(() => {
     const audio = music.current;
     if (!audio?.paused) return;
@@ -246,6 +247,13 @@ export default function HostScreen() {
     <>
       <audio ref={music} src={musicSource} preload="auto" loop onPlaying={() => setMusicBlocked(false)} />
       <Stage backdrop={shownPhase === "lobby" ? "/assets/bg/valley-tv.webp" : undefined}>
+        {!state && (
+          <Panel x={416} y={328} w={448} h={64} r={20} className="anim-pop">
+            <div role="status" style={{ height: "100%", display: "grid", placeItems: "center", color: INK.tv, fontSize: 22, fontWeight: 800, textAlign: "center" }}>
+              Подключаемся к серверу игры…
+            </div>
+          </Panel>
+        )}
         {musicEnabled && musicBlocked && (
           <Btn x={52} y={680} w={152} h={32} r={10} size={14} onClick={startMusic} style={{ zIndex: 95 }}>
             Включить музыку
@@ -295,11 +303,6 @@ export default function HostScreen() {
           />
         )}
       </Stage>
-      {!state && (
-        <div className="anim-toast" style={{ position: "fixed", left: "50%", top: "50%", background: "#FFFCF0", color: INK.tv, border: "1.5px solid #DEC17A", borderRadius: 20, padding: "18px 30px", fontSize: 24, fontWeight: 800, textAlign: "center" }}>
-          Подключаемся к серверу игры…
-        </div>
-      )}
     </>
   );
 }
