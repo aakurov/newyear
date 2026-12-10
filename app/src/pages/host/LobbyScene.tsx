@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { GameState } from "../../../shared/types";
 import { CHARACTERS } from "../../../shared/roster";
 import { useReducedMotion } from "../../lib/hooks";
-import { Backdrop, Btn, INK, Panel, Portrait, Txt } from "../../components/ui";
+import { Btn, INK, Panel, Portrait, Txt } from "../../components/ui";
 import Figure from "../../components/Figure";
 import { TickIcon } from "../../components/icons";
 
@@ -75,8 +75,6 @@ export default function LobbyScene({
 
   return (
     <div className="anim-scene" style={{ position: "absolute", inset: 0, fontFamily: '"Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif' }}>
-      <Backdrop name="valley" />
-
       <LobbyPatrol reduced={reduced} />
 
       <img src={LOGO} alt="Охота за актами ФГИС ТП" draggable={false} className="anim-pop" style={{ position: "absolute", left: 48, top: 18, width: 640, height: 164, objectFit: "contain" }} />

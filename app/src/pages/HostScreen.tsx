@@ -6,7 +6,7 @@ import { setSfxMuted, sfxChime, sfxFail, sfxPop, sfxSuck, sfxSuccess, sfxTick, s
 import Stage from "../components/Stage";
 import HostPanel, { HostPanelTrigger } from "../components/HostPanel";
 import { AlertIcon } from "../components/icons";
-import { INK, Panel } from "../components/ui";
+import { Btn, INK, Panel } from "../components/ui";
 import { Iris, ShoutLayer } from "../components/Fx";
 import LobbyScene from "./host/LobbyScene";
 import IntroScene from "./host/IntroScene";
@@ -147,26 +147,30 @@ export default function HostScreen() {
   useEffect(() => setSfxMuted(muted), [muted]);
   const music = useRef<HTMLAudioElement>(null);
   const musicEnabled = Boolean(state) && !muted;
-  const musicSource = phase === "lobby" ? "/assets/audio/lobby.mp3" : "/assets/audio/competition.mp3";
+  const [musicBlocked, setMusicBlocked] = useState(false);
+  const musicSource = !phase || phase === "lobby" ? "/assets/audio/lobby.mp3" : "/assets/audio/competition.mp3";
+  const startMusic = useCallback(() => {
+    const audio = music.current;
+    if (!audio?.paused) return;
+    audio.volume = 0.22;
+    void audio.play().catch((error: DOMException) => {
+      if (error.name === "NotAllowedError") setMusicBlocked(true);
+    });
+  }, []);
   useEffect(() => {
     const audio = music.current;
     if (!audio || !musicEnabled) return;
 
-    audio.volume = 0.22;
-    if (audio.getAttribute("src") !== musicSource) audio.src = musicSource;
-    const play = () => {
-      if (audio.paused) void audio.play().catch(() => {});
-    };
-    // TV browsers require an interaction before allowing audible playback.
-    window.addEventListener("pointerdown", play);
-    window.addEventListener("keydown", play);
-    play();
+    // Click also works on touch screens, where pointerdown might not grant audio playback.
+    window.addEventListener("click", startMusic);
+    window.addEventListener("keydown", startMusic);
+    startMusic();
     return () => {
-      window.removeEventListener("pointerdown", play);
-      window.removeEventListener("keydown", play);
+      window.removeEventListener("click", startMusic);
+      window.removeEventListener("keydown", startMusic);
       audio.pause();
     };
-  }, [musicEnabled, musicSource]);
+  }, [musicEnabled, musicSource, startMusic]);
   const prev = useRef<{ phase: string; step: number; players: number; timer: number; statuses: string } | null>(null);
   useEffect(() => {
     if (!state) return;
@@ -237,8 +241,13 @@ export default function HostScreen() {
 
   return (
     <>
-      <audio ref={music} preload="auto" loop />
-      <Stage>
+      <audio ref={music} src={musicSource} preload="auto" loop onPlaying={() => setMusicBlocked(false)} />
+      <Stage backdrop={shownPhase === "lobby" ? "/assets/bg/valley-tv.webp" : undefined}>
+        {musicEnabled && musicBlocked && (
+          <Btn x={52} y={680} w={152} h={32} r={10} size={14} onClick={startMusic} style={{ zIndex: 95 }}>
+            Включить музыку
+          </Btn>
+        )}
         {shown && shownPhase && (
           <div key={view?.key ?? "boot"} style={{ position: "absolute", inset: 0 }}>
             {shownPhase === "lobby" && state && (

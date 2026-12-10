@@ -8,7 +8,7 @@ export const STAGE_H = 720;
  * Fixed 1280×720 stage scaled to fit the window (`contain`), so the TV layout never reflows:
  * on a 16:9 screen it fills everything, on anything else it is letterboxed on a dark blue.
  */
-export default function Stage({ children, className }: { children: ReactNode; className?: string }) {
+export default function Stage({ children, className, backdrop }: { children: ReactNode; className?: string; backdrop?: string }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1);
 
@@ -24,6 +24,20 @@ export default function Stage({ children, className }: { children: ReactNode; cl
 
   return (
     <div ref={wrap} style={{ position: "fixed", inset: 0, overflow: "hidden", background: "#1b2430" }}>
+      {backdrop && (
+        <img
+          src={backdrop}
+          alt=""
+          draggable={false}
+          style={{
+            position: "absolute",
+            inset: 0,
+            margin: "auto",
+            width: STAGE_W * scale,
+            height: STAGE_H * scale
+          }}
+        />
+      )}
       <div
         className={className}
         style={{
@@ -35,7 +49,7 @@ export default function Stage({ children, className }: { children: ReactNode; cl
           transform: `translate(-50%, -50%) scale(${scale})`,
           transformOrigin: "center center",
           overflow: "hidden",
-          background: "#fffcf0"
+          background: backdrop ? "transparent" : "#fffcf0"
         }}
       >
         {children}
