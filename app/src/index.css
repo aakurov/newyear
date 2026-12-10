@@ -186,25 +186,6 @@ img {
   }
 }
 
-@keyframes shoutFloat {
-  0% {
-    opacity: 0;
-    transform: translateY(24px) scale(0.94);
-  }
-  10% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-  80% {
-    opacity: 1;
-    transform: translateY(-110px) scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-150px) scale(0.96);
-  }
-}
-
 /* Mr. Mulyazh's patrol behind the lobby bushes: up on the left, across the path, down on the right. */
 @keyframes patrolHop {
   0% {
@@ -495,9 +476,6 @@ img {
 }
 .anim-shake {
   animation: shakeX 420ms var(--ease-in-out);
-}
-.anim-shout {
-  animation: shoutFloat 4.6s var(--ease-out) both;
 }
 .anim-hop {
   animation: patrolHop 1000ms var(--ease-in-out);
@@ -1494,25 +1472,6 @@ img {
   text-align: center;
 }
 
-/* shouts of eliminated players and the hall */
-.shout-list {
-  display: flex;
-  flex-direction: column;
-  gap: 17.14px;
-  padding: 0 22px;
-  margin-top: 21.6px;
-}
-.shout-btn {
-  min-height: 52.23px;
-  border-radius: 12px;
-  font-size: 19px;
-  line-height: 23px;
-}
-.shout-sent {
-  background: #d5ecd7;
-  border-color: #64a172;
-  color: #245a3d;
-}
 .who {
   display: flex;
   align-items: center;
@@ -2510,14 +2469,6 @@ img {
   .patch-action {
     margin-top: 6px;
   }
-  /* the four shouts of an eliminated player close without a scroll on a 568 px phone */
-  .shout-list {
-    gap: 8px;
-    margin-top: 10px;
-  }
-  .shout-btn {
-    min-height: 46px;
-  }
 }
 
 /* Stagger helpers: 40–60ms steps so groups never enter all at once */
@@ -2558,7 +2509,6 @@ img {
   }
   .anim-urgent,
   .anim-hop,
-  .anim-shout,
   .anim-catch,
   .anim-tray,
   .anim-blink,
@@ -2566,9 +2516,6 @@ img {
   /* a wrong status, pair or port refuses by its text and colour, not by shaking the card */
   .anim-shake {
     animation: none;
-  }
-  .anim-shout {
-    opacity: 1;
   }
   .anim-away {
     animation-name: fadeOutOnly;

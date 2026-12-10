@@ -42,7 +42,6 @@ export interface PlayerState {
     finishes: number;
     /** Rounds finished last among those who finished */
     lastFinishes: number;
-    shoutsCount: number;
     /** How often the colleague ended up in Mr. Mulyazh's trap */
     trapped: number;
     /** Summed task time over the game, in seconds */
@@ -79,16 +78,6 @@ export interface RoundMeta {
   phoneTitle: string;
   skippyStart: string;
   skippyMid: string;
-}
-
-export interface LiveReaction {
-  id: string;
-  senderName: string;
-  /** Character of the sender; null for anonymous audience shouts */
-  senderCharacterId: CharacterId | null;
-  text: string;
-  xPercent: number;
-  createdAt: number;
 }
 
 export type RoundStatus = "playing" | "done" | "failed";
@@ -151,7 +140,6 @@ export interface GameState {
   puzzleSeed: number;
   introStep: number;
   players: PlayerState[];
-  reactions: LiveReaction[];
   lastOutcome: OutcomeInfo | null;
   finale: FinaleInfo | null;
   joinUrl: string;

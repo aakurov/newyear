@@ -129,6 +129,3 @@ export const ROUND_IDS: RoundId[] = [1, 2, 3, 4];
 export function pointsFor(timeSec: number, durationSec: number): number {
   return 100 + 10 * Math.max(0, Math.floor(durationSec - timeSec));
 }
-
-/** The four shouts an eliminated player (or the audience) can send to the TV. */
-export const SHOUT_PRESETS = ["Жми крестик!", "Это баг!", "Сливай его!", "Перезагрузи роутер!"];

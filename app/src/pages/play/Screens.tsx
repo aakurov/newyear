@@ -1,9 +1,7 @@
-import { useState } from "react";
 import type { CharacterId, GameState, PlayerState } from "../../../shared/types";
-import { CHARACTERS, ROUNDS, SHOUT_PRESETS, formatSec, placeLabel, pointsFor } from "../../../shared/roster";
-import { socket } from "../../lib/socket";
-import { sfxClick, sfxPop } from "../../lib/sfx";
-import { CheckIcon, LockIcon, TickIcon } from "../../components/icons";
+import { CHARACTERS, ROUNDS, formatSec, placeLabel, pointsFor } from "../../../shared/roster";
+import { sfxClick } from "../../lib/sfx";
+import { LockIcon, TickIcon } from "../../components/icons";
 import { HEADS, Illus, PhoneBtn, PhoneHead } from "./PhoneUi";
 
 /* ---- Lobby: pick yourself ------------------------------------------------------------------------ */
@@ -214,40 +212,7 @@ export function FailScreen({ state, me }: { state: GameState; me: PlayerState })
   );
 }
 
-/* ---- Out of the game: cheer from the phone -------------------------------------------------------- */
-
-/** Four ready-made shouts; each one flies onto the TV as a speech bubble. */
-export function ShoutBoard() {
-  const [sent, setSent] = useState<number | null>(null);
-  const shout = (text: string, i: number) => {
-    if (sent !== null) return;
-    sfxPop();
-    socket.emit("player:shout", { text });
-    setSent(i);
-    window.setTimeout(() => setSent(null), 1300);
-  };
-  return (
-    <div className="shout-list stagger">
-      {SHOUT_PRESETS.map((text, i) => (
-        <button
-          type="button"
-          key={text}
-          className={`p-btn p-btn-white shout-btn${sent === i ? " shout-sent" : ""}`}
-          onClick={() => shout(text, i)}
-          aria-live="polite"
-        >
-          {sent === i ? (
-            <span className="anim-pop" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-              <CheckIcon size={18} /> Отправлено
-            </span>
-          ) : (
-            text
-          )}
-        </button>
-      ))}
-    </div>
-  );
-}
+/* ---- Out of the game: follow the round ---- */
 
 function WatchLine({ state }: { state: GameState }) {
   const round = state.phase === "round";
@@ -263,14 +228,14 @@ function WatchLine({ state }: { state: GameState }) {
   );
 }
 
-/** «Вечный созвон»: eliminated, but still allowed to shout hints at the TV. */
+/** «Вечный созвон»: eliminated players can still follow the round. */
 export function EliminatedScreen({ state, me }: { state: GameState; me: PlayerState }) {
   return (
     <>
       <PhoneHead bg={HEADS.lobby.bg} line={HEADS.lobby.line} dot={HEADS.lobby.dot} title="Охота за актами" right="Зритель" rightStyle={{ color: "#933E43" }} />
       <div className="p-body">
         <h1 className="p-title anim-rise">{OUT_TITLE[me.eliminatedInRound ?? 1]}</h1>
-        <p className="p-sub">{me.female ? "Ты выбыла" : "Ты выбыл"}, но все еще можешь подсказывать залу.</p>
+        <p className="p-sub">{me.female ? "Ты выбыла" : "Ты выбыл"}, дальше следи за игрой на ТВ.</p>
         <WatchLine state={state} />
         <div className="who">
           <span className="who-pad">
@@ -278,16 +243,12 @@ export function EliminatedScreen({ state, me }: { state: GameState; me: PlayerSt
           </span>
           <span className="who-name">{me.name}</span>
         </div>
-        <p className="p-sub" style={{ marginTop: 15.7, fontSize: 23, fontWeight: 800, lineHeight: "28px", color: "#263A51" }}>
-          Отправь реплику на ТВ
-        </p>
-        <ShoutBoard />
       </div>
     </>
   );
 }
 
-/** Someone opened /play without taking a seat while the game runs: they cheer from the hall. */
+/** Someone opened /play without taking a seat while the game runs. */
 export function SpectatorScreen({ state }: { state: GameState }) {
   const finished = state.phase === "finale" || state.phase === "awards";
   return (
@@ -295,16 +256,8 @@ export function SpectatorScreen({ state }: { state: GameState }) {
       <PhoneHead bg={HEADS.lobby.bg} line={HEADS.lobby.line} dot={HEADS.lobby.dot} title="Охота за актами" right="Зритель" rightStyle={{ color: "#933E43" }} />
       <div className="p-body">
         <h1 className="p-title anim-rise">{finished ? "Партия завершилась" : "Ты зритель"}</h1>
-        <p className="p-sub">{finished ? "Когда ведущий откроет лобби, здесь можно будет выбрать персонажа." : "Игра уже идет — болей за команду и подсказывай залу."}</p>
-        {!finished && (
-          <>
-            <WatchLine state={state} />
-            <p className="p-sub" style={{ marginTop: 40, fontSize: 23, fontWeight: 800, lineHeight: "28px", color: "#263A51" }}>
-              Отправь реплику на ТВ
-            </p>
-            <ShoutBoard />
-          </>
-        )}
+        <p className="p-sub">{finished ? "Когда ведущий откроет лобби, здесь можно будет выбрать персонажа." : "Игра уже идет. Следи за раундом на ТВ."}</p>
+        {!finished && <WatchLine state={state} />}
       </div>
     </>
   );

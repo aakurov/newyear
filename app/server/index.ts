@@ -11,7 +11,6 @@ import type {
   CharacterId,
   FinaleInfo,
   GameState,
-  LiveReaction,
   OutcomeInfo,
   PlayerState,
   RoundId,
@@ -33,7 +32,6 @@ const OUTCOME_MS = 16000;
 const RESULTS_MS = 30000;
 const FINALE_MS = 14000;
 const MAX_PLAYERS = CHARACTERS.length;
-const SHOUT_TTL_MS = 5000;
 const TICK_MS = 200;
 
 function getLanIp(): string {
@@ -122,7 +120,7 @@ function freshPlayer(charId: CharacterId, playerId: string, isBot: boolean): Pla
     eliminatedInRound: null,
     eliminatedReason: null,
     score: 0,
-    stats: { finishes: 0, lastFinishes: 0, shoutsCount: 0, trapped: 0, totalSec: 0 }
+    stats: { finishes: 0, lastFinishes: 0, trapped: 0, totalSec: 0 }
   };
 }
 
@@ -139,7 +137,6 @@ const state: GameState = {
   puzzleSeed: 0,
   introStep: 0,
   players: [],
-  reactions: [],
   lastOutcome: null,
   finale: null,
   joinUrl: envPublicUrl ? `${envPublicUrl.replace(/\/$/, "")}/play` : "",
@@ -153,7 +150,6 @@ let pausedMs = 0;
 let firstDone: { playerId: string; sec: number } | null = null;
 
 const socketToPlayer = new Map<string, string>();
-const lastShoutAt = new Map<string, number>();
 const timesTargeted = new Map<string, number>();
 const timers = new Map<string, NodeJS.Timeout>();
 
@@ -173,8 +169,6 @@ function cancel(prefix = "") {
 }
 
 function broadcastState() {
-  const now = Date.now();
-  state.reactions = state.reactions.filter((r) => now - r.createdAt < SHOUT_TTL_MS);
   io.emit("state", state);
 }
 
@@ -224,7 +218,6 @@ function startIntro() {
     introStep: 0,
     lastOutcome: null,
     finale: null,
-    reactions: []
   } as Partial<GameState>);
   timesTargeted.clear();
   broadcastState();
@@ -526,7 +519,7 @@ function finishGame() {
     awards.push({ title, criterion: criterion(winner), winnerName: winner.name, winnerCharacterId: winner.characterId });
     return true;
   };
-  const byStat = (key: "lastFinishes" | "shoutsCount" | "trapped") =>
+  const byStat = (key: "lastFinishes" | "trapped") =>
     state.players.filter((p) => p.stats[key] > 0).sort((a, b) => b.stats[key] - a.stats[key] || b.score - a.score);
   const ranked = survivors.length ? survivors : [...state.players].sort((a, b) => b.score - a.score);
   award("Лидер по очкам", ranked, (p) => `Больше всех очков ${survivors.length ? "среди финалистов" : "в команде"} · ${p.score}`);
@@ -534,7 +527,6 @@ function finishGame() {
   if (!award("Официально робот", banned, () => "Выбыл из игры на капче во втором раунде")) {
     award("Магнит для ловушек", byStat("trapped"), (p) => `Попадания в ловушку · ${p.stats.trapped}`);
   }
-  award("Диванный тимлид", byStat("shoutsCount"), (p) => `Подсказки, отправленные на ТВ · ${p.stats.shoutsCount}`);
   award("Дедлайн в пятницу", byStat("lastFinishes"), (p) => `Последние финиши среди успевших · ${p.stats.lastFinishes}`);
 
   state.finale = { survivors, awards, teamScore: state.players.reduce((sum, p) => sum + p.score, 0) };
@@ -567,7 +559,6 @@ function resetGame(keepPlayers = true) {
     timerTotal: 0,
     puzzleSeed: 0,
     introStep: 0,
-    reactions: [],
     lastOutcome: null,
     finale: null
   } as Partial<GameState>);
@@ -735,35 +726,6 @@ io.on("connection", (socket) => {
     if (player) finishPlayer(player);
   });
 
-  // Eliminated players and the audience shout onto the big screen
-  socket.on("player:shout", (payload: { text: string }) => {
-    const now = Date.now();
-    const last = lastShoutAt.get(socket.id) ?? 0;
-    if (now - last < 1100) return;
-    const cleanText = String(payload?.text || "")
-      .replace(/[\u0000-\u001f<>]/g, "")
-      .slice(0, 40)
-      .trim();
-    if (!cleanText) return;
-    lastShoutAt.set(socket.id, now);
-
-    // Players and the audience share the rate limit; only players score the "тимлид" award.
-    const player = getPlayer(socketToPlayer.get(socket.id));
-    if (player) player.stats.shoutsCount += 1;
-
-    const reaction: LiveReaction = {
-      id: `${now}-${Math.random().toString(36).slice(2, 6)}`,
-      senderName: player ? player.shortName : "ЗАЛ",
-      senderCharacterId: player?.characterId ?? null,
-      text: cleanText,
-      xPercent: 8 + Math.floor(Math.random() * 62),
-      createdAt: now
-    };
-    state.reactions.push(reaction);
-    if (state.reactions.length > 6) state.reactions.shift();
-    broadcastState();
-  });
-
   // ---------------- HOST CONTROLS (restaurant safety net) ----------------
   // An empty string drops the custom link and returns to the automatic address.
   socket.on("host:setJoinUrl", (url: string) => {
@@ -861,7 +823,6 @@ io.on("connection", (socket) => {
 
   socket.on("disconnect", () => {
     const pid = socketToPlayer.get(socket.id);
-    lastShoutAt.delete(socket.id);
     socketToPlayer.delete(socket.id);
     // Another tab of the same player may still be connected.
     const stillConnected = [...socketToPlayer.values()].includes(pid ?? "");

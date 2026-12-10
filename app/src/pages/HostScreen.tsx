@@ -7,7 +7,7 @@ import Stage from "../components/Stage";
 import HostPanel, { HostPanelTrigger } from "../components/HostPanel";
 import { AlertIcon } from "../components/icons";
 import { Btn, INK, Panel } from "../components/ui";
-import { Iris, ShoutLayer } from "../components/Fx";
+import { Iris } from "../components/Fx";
 import LobbyScene from "./host/LobbyScene";
 import IntroScene from "./host/IntroScene";
 import RouteScene from "./host/RouteScene";
@@ -89,7 +89,7 @@ export default function HostScreen() {
     lastState.current = state;
     if (!state) return;
     const nextKey = sceneKey(state);
-    if (viewKey.current === nextKey) return; // same scene: live data (timer, shouts, progress) flows through
+    if (viewKey.current === nextKey) return; // same scene: live data (timer and progress) flows through
     if (viewKey.current === null || reduced) {
       viewKey.current = nextKey;
       setView({ key: nextKey, phase: state.phase });
@@ -290,7 +290,6 @@ export default function HostScreen() {
             </Panel>
           );
         })()}
-        {state && <ShoutLayer reactions={state.reactions} />}
         {state && <HostPanelTrigger onOpen={() => setPanelOpen(true)} />}
         {!reduced && <Iris mode={iris} />}
         {state && (
