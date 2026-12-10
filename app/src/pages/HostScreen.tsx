@@ -145,6 +145,28 @@ export default function HostScreen() {
   // ---- Sound cues (none until the first click: browsers require a gesture; the host can mute them) ----
   const muted = state?.hostMuted ?? false;
   useEffect(() => setSfxMuted(muted), [muted]);
+  const music = useRef<HTMLAudioElement>(null);
+  const musicEnabled = Boolean(state) && !muted;
+  const musicSource = phase === "lobby" ? "/assets/audio/lobby.mp3" : "/assets/audio/competition.mp3";
+  useEffect(() => {
+    const audio = music.current;
+    if (!audio || !musicEnabled) return;
+
+    audio.volume = 0.22;
+    if (audio.getAttribute("src") !== musicSource) audio.src = musicSource;
+    const play = () => {
+      if (audio.paused) void audio.play().catch(() => {});
+    };
+    // TV browsers require an interaction before allowing audible playback.
+    window.addEventListener("pointerdown", play);
+    window.addEventListener("keydown", play);
+    play();
+    return () => {
+      window.removeEventListener("pointerdown", play);
+      window.removeEventListener("keydown", play);
+      audio.pause();
+    };
+  }, [musicEnabled, musicSource]);
   const prev = useRef<{ phase: string; step: number; players: number; timer: number; statuses: string } | null>(null);
   useEffect(() => {
     if (!state) return;
@@ -215,6 +237,7 @@ export default function HostScreen() {
 
   return (
     <>
+      <audio ref={music} preload="auto" loop />
       <Stage>
         {shown && shownPhase && (
           <div key={view?.key ?? "boot"} style={{ position: "absolute", inset: 0 }}>
