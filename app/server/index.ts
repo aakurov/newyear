@@ -27,6 +27,7 @@ const PORT = Number(process.env.PORT || 3000);
 const INTRO_STEP_MS = [2800, 2600, 2800, 2400, 2600, 2600, 5200];
 /** Everything below auto-advances, so the show never stalls if the host steps away. */
 const ROUTE_MS = 8000;
+const RULES_SEC = 10;
 const OUTCOME_MS = 16000;
 const RESULTS_MS = 30000;
 const FINALE_MS = 14000;
@@ -132,8 +133,8 @@ const state: GameState = {
   hostMuted: false
 };
 
-// Round clock: everything is derived from one start stamp, so pauses and timer skips stay exact.
-let roundStartedAt = 0;
+// Rules and gameplay use the same clock, with a fresh start for each phase.
+let clockStartedAt = 0;
 let pausedAt = 0;
 let pausedMs = 0;
 let firstDone: { playerId: string; sec: number } | null = null;
@@ -179,7 +180,17 @@ function playersOf(ids: (string | null | undefined)[]): PlayerState[] {
 
 function elapsedSec(): number {
   const pausedNow = state.paused ? Date.now() - pausedAt : 0;
-  return Math.max(0, (Date.now() - roundStartedAt - pausedMs - pausedNow) / 1000);
+  return Math.max(0, (Date.now() - clockStartedAt - pausedMs - pausedNow) / 1000);
+}
+
+function startClock(seconds: number) {
+  state.timerTotal = seconds;
+  state.timerLeft = seconds;
+  state.paused = false;
+  clockStartedAt = Date.now();
+  pausedAt = 0;
+  pausedMs = 0;
+  schedule("tick", tick, TICK_MS);
 }
 
 // ---- Show flow ------------------------------------------------------------------------------------
@@ -235,8 +246,16 @@ function startRoute(roundId: RoundId) {
   } as Partial<GameState>);
   broadcastState();
   schedule("route", () => {
-    if (state.phase === "route" && state.currentRound === roundId) startRound(roundId);
+    if (state.phase === "route" && state.currentRound === roundId) startRules(roundId);
   }, ROUTE_MS);
+}
+
+function startRules(roundId: RoundId) {
+  cancel();
+  state.phase = "rules";
+  state.roundMeta = ROUNDS[roundId];
+  startClock(RULES_SEC);
+  broadcastState();
 }
 
 function pickTrapped(alive: PlayerState[]): PlayerState[] {
@@ -260,7 +279,6 @@ function startRound(roundId: RoundId) {
   const alive = getAlivePlayers();
   const trapped = pickTrapped(alive);
   state.phase = "round";
-  state.paused = false;
   state.currentRound = roundId;
   state.roundMeta = meta;
   state.trappedIds = trapped.map((p) => p.playerId);
@@ -268,13 +286,9 @@ function startRound(roundId: RoundId) {
   state.playerStatuses = {};
   state.roundTimes = {};
   for (const p of alive) state.playerStatuses[p.playerId] = "playing";
-  state.timerTotal = meta.durationSec;
-  state.timerLeft = meta.durationSec;
   state.puzzleSeed = Math.floor(Math.random() * 1_000_000);
   state.lastOutcome = null;
-  roundStartedAt = Date.now();
-  pausedAt = 0;
-  pausedMs = 0;
+  startClock(meta.durationSec);
   firstDone = null;
   broadcastState();
 
@@ -288,14 +302,16 @@ function startRound(roundId: RoundId) {
       if (state.playerStatuses[bot.playerId] === "playing") finishPlayer(bot);
     }, Math.min(delayMs, (meta.durationSec - 2.5) * 1000));
   }
-
-  schedule("tick", tick, TICK_MS);
 }
 
 function tick() {
-  if (state.phase !== "round") return;
+  if (state.phase !== "round" && state.phase !== "rules") return;
   const elapsed = elapsedSec();
   if (elapsed >= state.timerTotal) {
+    if (state.phase === "rules" && state.currentRound) {
+      startRound(state.currentRound);
+      return;
+    }
     state.timerLeft = 0;
     resolveRound("fail");
     return;
@@ -332,7 +348,7 @@ const ELIMINATION_REASON: Record<RoundId, (p: PlayerState) => string> = {
   1: (p) => did(p, "Завис в вечном созвоне", "Зависла в вечном созвоне"),
   2: (p) => did(p, "Забанен как нейросеть (код 418)", "Забанена как нейросеть (код 418)"),
   3: (p) => did(p, "Улетел в бэкап (DROP DATABASE)", "Улетела в бэкап (DROP DATABASE)"),
-  4: (p) => did(p, "Уведён на повторный инструктаж ИБ", "Уведена на повторный инструктаж ИБ")
+  4: (p) => did(p, "Уведен на повторный инструктаж ИБ", "Уведена на повторный инструктаж ИБ")
 };
 
 function resolveRound(type: RoundOutcomeType) {
@@ -413,7 +429,7 @@ function buildOutcome(
     return {
       ...base,
       headline: "Время вышло",
-      sub: someLeft ? `${all} всё ещё в завале созвонов` : "Задачи остались открытыми",
+      sub: someLeft ? `${all} все еще в завале созвонов` : "Задачи остались открытыми",
       skippy: "Смотрим, кто успел закрыть задачу до тайм-аута."
     };
   }
@@ -503,7 +519,7 @@ function finishGame() {
   }, FINALE_MS);
 }
 
-/** «Доска почёта» — survivors and nominations. */
+/** «Доска почета» — survivors and nominations. */
 function showAwards() {
   if (state.phase !== "finale") return;
   cancel();
@@ -614,7 +630,7 @@ io.on("connection", (socket) => {
       }
 
       if (state.phase !== "lobby") {
-        ack?.({ ok: false, error: "Игра уже идёт — болей за команду!", spectator: true });
+        ack?.({ ok: false, error: "Игра уже идет — болей за команду!", spectator: true });
         return;
       }
 
@@ -759,7 +775,7 @@ io.on("connection", (socket) => {
     if (state.phase === "intro") {
       nextIntroStep();
     } else if (state.phase === "route" && state.currentRound) {
-      startRound(state.currentRound);
+      startRules(state.currentRound);
     } else if (state.phase === "outcome") {
       showResults();
     } else if (state.phase === "results") {
@@ -796,7 +812,7 @@ io.on("connection", (socket) => {
   socket.on("host:skipTimer", () => {
     if (state.phase !== "round") return;
     const remaining = state.timerTotal - elapsedSec();
-    if (remaining > 1) roundStartedAt -= (remaining - 1) * 1000;
+    if (remaining > 1) clockStartedAt -= (remaining - 1) * 1000;
     state.timerLeft = 1;
     broadcastState();
   });

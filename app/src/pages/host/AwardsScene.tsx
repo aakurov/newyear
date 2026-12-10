@@ -58,7 +58,7 @@ function MedalBadge({ place, size }: { place: number; size: number }) {
   );
 }
 
-/** «Доска почёта»: survivors on the left, nominations on the right, and the team's total. */
+/** «Доска почета»: survivors on the left, nominations on the right, and the team's total. */
 export default function AwardsScene({ state, onRestart }: { state: GameState; onRestart: () => void }) {
   const f = state.finale;
   const survivors = [...(f?.survivors ?? [])].sort(
@@ -80,7 +80,7 @@ export default function AwardsScene({ state, onRestart }: { state: GameState; on
       <Backdrop name="r4" />
       <Panel x={44} y={43} w={1192} h={636} r={35} bg="#FFFBED" border="#DBBA7B" bw={2} className="anim-pop">
         <div className="anim-rise" style={{ position: "absolute", left: 40, top: 25, fontSize: 61, fontWeight: 800, lineHeight: "73px", color: INK.board, fontFamily: BOARD_FONT }}>
-          Доска почёта
+          Доска почета
         </div>
         <div className="anim-rise" style={{ position: "absolute", right: 300, top: 37, animationDelay: "120ms" }}>
           <div style={{ padding: "9px 22px", borderRadius: 999, background: "#FFF6E0", border: "1.5px solid #E3CCA0", fontSize: 21, fontWeight: 800, color: INK.board, whiteSpace: "nowrap" }}>
@@ -88,7 +88,7 @@ export default function AwardsScene({ state, onRestart }: { state: GameState; on
           </div>
         </div>
         <Btn x={918} y={33} w={234} h={52} r={16} bg="#FFD568" border="#E7B755" bw={1} size={18} onClick={onRestart} className="anim-pop" style={{ animationDelay: "200ms" }} title="Рестарт с командой (R)">
-          Сыграть ещё раз
+          Сыграть еще раз
         </Btn>
 
         {/* survivors */}
@@ -119,7 +119,7 @@ export default function AwardsScene({ state, onRestart }: { state: GameState; on
           })}
           {survivors.length === 0 && (
             <Txt x={26} y={96} w={353} size={20} weight={700} color={INK.sub}>
-              В этот раз никто не дошёл до актов.
+              В этот раз никто не дошел до актов.
             </Txt>
           )}
         </Panel>

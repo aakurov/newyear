@@ -157,7 +157,7 @@ export function ConnectionScreen() {
         <PhoneHead bg={HEADS.lobby.bg} line={HEADS.lobby.line} dot={HEADS.lobby.dot} title="Охота за актами" right="Переподключение" rightStyle={{ color: "#78521A" }} />
         <div className="p-body">
           <h1 className="p-title">{"Восстанавливаем\nсвязь"}</h1>
-          <p className="p-sub">Оставь эту вкладку открытой. Твоё место в команде сохранено.</p>
+          <p className="p-sub">Оставь эту вкладку открытой. Твое место в команде сохранено.</p>
           <div className="p-bottom">
             <div className="p-btn p-btn-white p-btn-r12" style={{ color: "#415C71" }} aria-hidden="true">
               <span className="anim-blink">Подключаемся…</span>

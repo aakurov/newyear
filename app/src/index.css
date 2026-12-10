@@ -598,12 +598,13 @@ img {
 
 /* the drawer that slides over the TV stage */
 .host-fab {
-  position: fixed;
-  left: 10px;
-  bottom: 10px;
+  position: absolute;
+  left: 12px;
+  bottom: 8px;
   z-index: 95;
-  width: 40px;
-  height: 40px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
   border-radius: 50%;
   border: 1.5px solid #dec17a;
   background: rgba(255, 252, 240, 0.9);
@@ -755,6 +756,60 @@ img {
   padding-bottom: env(safe-area-inset-bottom);
   touch-action: manipulation;
   -webkit-overflow-scrolling: touch;
+}
+
+.p-rules {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 2dvh, 18px);
+  padding: clamp(12px, 2.5dvh, 24px) 22px 16px;
+}
+.p-rules h1 {
+  margin: 0;
+  font-size: clamp(27px, 8vw, 35px);
+  line-height: 1.08;
+  font-weight: 800;
+}
+.p-rules > img {
+  width: 100%;
+  height: clamp(85px, 24dvh, 218px);
+  object-fit: contain;
+}
+.p-rules section {
+  padding: 13px 14px;
+  border-radius: 19px;
+  border: 1px solid #e5ce99;
+  background: #fffdf6;
+}
+.p-rules h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+.p-rules ol {
+  margin: 0;
+  padding-inline-start: 25px;
+  display: grid;
+  gap: 6px;
+  font-size: 16px;
+  line-height: 1.3;
+}
+.p-rules li {
+  padding-inline-start: 4px;
+}
+.p-rules li::marker {
+  color: #215ca5;
+  font-weight: 800;
+}
+.p-rules-countdown {
+  margin-top: auto;
+  padding: 12px;
+  text-align: center;
+  border-radius: 15px;
+  background: #deeffc;
+  color: #1e4c83;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 
 /* header band: the mockup's 107 px, plus the notch on real phones */

@@ -104,7 +104,7 @@ export default function LobbyScene({
 
       <Panel x={72} y={186} w={380} h={36} r={15} bg="#FFF8E6" border="#DDC28B" className="anim-rise">
         <Txt x={17} y={7} w={352} size={19} weight={700} color="#374F56">
-          Займите своё место в команде
+          Займите свое место в команде
         </Txt>
       </Panel>
 

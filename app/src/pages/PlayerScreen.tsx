@@ -9,6 +9,7 @@ import Round1Jira from "./play/Round1Jira";
 import Round2Captcha from "./play/Round2Captcha";
 import Round3Patch from "./play/Round3Patch";
 import Round4Intercept from "./play/Round4Intercept";
+import RoundRules from "./play/RoundRules";
 
 const ID_KEY = "fgis_tp_player_id";
 const CHAR_KEY = "fgis_tp_character_id";
@@ -128,7 +129,7 @@ export default function PlayerScreen() {
       socket.timeout(6000).emit("player:join", { playerId, characterId }, (err: Error | null, resp?: JoinReply) => {
         setJoining(false);
         if (err || !resp?.ok) {
-          setJoinError(err ? "Сервер не отвечает. Проверь мобильный интернет и попробуй ещё раз." : resp?.error || "Не удалось выбрать персонажа");
+          setJoinError(err ? "Сервер не отвечает. Проверь мобильный интернет и попробуй еще раз." : resp?.error || "Не удалось выбрать персонажа");
           return;
         }
         localStorage.setItem(CHAR_KEY, characterId);
@@ -183,6 +184,7 @@ export default function PlayerScreen() {
   else if (!me) screen = isLobby ? <CharacterPicker state={state} selected={selected} joining={joining} error={joinError} onSelect={setSelected} onJoin={() => selected && join(selected)} /> : <SpectatorScreen state={state} />;
   else if (phase === "lobby") screen = <ReadyScreen me={me} count={state.players.length} leaving={leaving} onLeave={leave} />;
   else if (phase === "intro" || phase === "route") screen = <FollowTvScreen state={state} />;
+  else if (phase === "rules") screen = me.alive ? <RoundRules state={state} /> : <EliminatedScreen state={state} me={me} />;
   else if (phase === "round") {
     if (!me.alive) screen = <EliminatedScreen state={state} me={me} />;
     else if (roundStatus === "playing") screen = <RoundScreen key={state.puzzleSeed} state={state} me={me} playerId={playerId} win={win} />;

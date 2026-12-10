@@ -37,7 +37,7 @@ export default function Round4Intercept({ paused, onWin }: { state: GameState; p
   const [lock, setLock] = useState(false);
   const [hotNow, setHotNow] = useState(false);
   const [popId, setPopId] = useState<number | null>(null);
-  const [hint, setHint] = useState("Лови жёлтые листы до лотка. Серые копии не трогай.");
+  const [hint, setHint] = useState("Лови желтые листы до лотка. Серые копии не трогай.");
 
   const sheetsRef = useRef<Sheet[]>(sheets);
   const els = useRef(new Map<number, HTMLButtonElement>());
@@ -106,7 +106,7 @@ export default function Round4Intercept({ paused, onWin }: { state: GameState; p
               hot.current = true;
               hotUntil.current = t + 1.55;
               setHotNow(true);
-              setHint("Лист ушёл заказчику. Лови жёлтые раньше лотка.");
+              setHint("Лист ушел заказчику. Лови желтые раньше лотка.");
               sfxFail();
             }
             remove(s.id);
@@ -165,11 +165,11 @@ export default function Round4Intercept({ paused, onWin }: { state: GameState; p
   return (
     <>
       <h1 className="p-title-md rt">Перехвати замечания</h1>
-      <p className="p-sub-md" style={{ marginTop: 4.4 }}>{"Тапай по жёлтому листу до лотка.\nСерые копии пропускай."}</p>
+      <p className="p-sub-md" style={{ marginTop: 4.4 }}>{"Тапай по желтому листу до лотка.\nСерые копии пропускай."}</p>
       <div className={`cap-count cap-count-sheet${hotNow ? " cap-count-error" : ""}`} aria-live="polite">
         {/* the counter itself reports a sheet that got through: nothing has to cover the tray */}
         <span key={hotNow ? "miss" : `c${caught}`} className="anim-rise" style={{ display: "block" }}>
-          {hotNow ? "Лист ушёл заказчику" : `Поймано ${caught} из ${SHEETS_TARGET}`}
+          {hotNow ? "Лист ушел заказчику" : `Поймано ${caught} из ${SHEETS_TARGET}`}
         </span>
         <em key={`b${batch}`} className="anim-rise">
           Пачка {batch}/3

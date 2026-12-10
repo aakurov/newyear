@@ -100,10 +100,10 @@ function TrapBack({ round }: { round: RoundId }) {
   if (round === 3) {
     return (
       <>
-        {/* «ПРОД ОТКЛЮЧЁН» and the two torn-off wires of the rack */}
+        {/* «ПРОД ОТКЛЮЧЕН» and the two torn-off wires of the rack */}
         <Panel x={45} y={326} w={195} h={74} r={15} bg="#432B3E" border="#EB956A" className="anim-pop">
           <Txt x={5} y={6} w={185} size={22} weight={900} color="#FFE2AF" align="center" lh={26 / 22}>
-            {"ПРОД\nОТКЛЮЧЁН"}
+            {"ПРОД\nОТКЛЮЧЕН"}
           </Txt>
         </Panel>
         <svg viewBox="0 0 96 33" style={{ position: "absolute", left: 55, top: 449, width: 96, height: 33, overflow: "visible" }} aria-hidden="true">

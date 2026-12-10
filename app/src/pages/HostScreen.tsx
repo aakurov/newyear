@@ -4,7 +4,7 @@ import { socket, useGameState } from "../lib/socket";
 import { useReducedMotion } from "../lib/hooks";
 import { setSfxMuted, sfxChime, sfxFail, sfxPop, sfxSuck, sfxSuccess, sfxTick, sfxWhoosh } from "../lib/sfx";
 import Stage from "../components/Stage";
-import HostPanel from "../components/HostPanel";
+import HostPanel, { HostPanelTrigger } from "../components/HostPanel";
 import { AlertIcon } from "../components/icons";
 import { INK, Panel } from "../components/ui";
 import { Iris, ShoutLayer } from "../components/Fx";
@@ -67,7 +67,7 @@ const warm = (urls: string[], seen: Set<string>) => {
   }
 };
 
-const sceneKey = (s: GameState) => `${s.phase}:${s.currentRound ?? ""}`;
+const sceneKey = (s: GameState) => `${s.phase === "rules" ? "route" : s.phase}:${s.currentRound ?? ""}`;
 
 export default function HostScreen() {
   const { state } = useGameState();
@@ -222,7 +222,7 @@ export default function HostScreen() {
               <LobbyScene state={shown} qrDataUrl={qr?.dataUrl ?? ""} joinUrl={qr?.url ?? state.joinUrl} onStart={() => socket.emit("host:startGame")} />
             )}
             {shownPhase === "intro" && <IntroScene state={shown} onNext={next} />}
-            {shownPhase === "route" && <RouteScene state={shown} onNext={next} />}
+            {(shownPhase === "route" || shownPhase === "rules") && <RouteScene state={shown} onNext={next} />}
             {shownPhase === "round" && <RoundScene state={shown} />}
             {shownPhase === "outcome" && <OutcomeScene state={shown} onNext={next} />}
             {shownPhase === "results" && <ResultsScene state={shown} onNext={next} />}
@@ -247,6 +247,7 @@ export default function HostScreen() {
           );
         })()}
         {state && <ShoutLayer reactions={state.reactions} />}
+        {state && <HostPanelTrigger onOpen={() => setPanelOpen(true)} />}
         {!reduced && <Iris mode={iris} />}
       </Stage>
       {state && (
@@ -255,7 +256,6 @@ export default function HostScreen() {
           muted={state.hostMuted}
           onToggleMute={() => socket.emit("host:setMuted", !state.hostMuted)}
           open={panelOpen}
-          onOpen={() => setPanelOpen(true)}
           onClose={closePanel}
         />
       )}

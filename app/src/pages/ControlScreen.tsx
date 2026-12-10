@@ -13,6 +13,8 @@ function headline(phase: GamePhase, round: RoundId): [string, string] {
       return ["Завязка", "Акты у Никиты"];
     case "route":
       return ["Маршрут", "Четыре ловушки до актов"];
+    case "rules":
+      return [`Правила раунда ${round}`, meta.title];
     case "round":
       return [`Раунд ${round} из 4`, meta.title];
     case "outcome":
@@ -22,7 +24,7 @@ function headline(phase: GamePhase, round: RoundId): [string, string] {
     case "finale":
       return ["Финал", "Акты вернулись!"];
     default:
-      return ["Награды", "Доска почёта"];
+      return ["Награды", "Доска почета"];
   }
 }
 

@@ -35,10 +35,10 @@ const BEATS: Beat[] = [
   { title: "Акты у Никиты", skippy: "Слева кто-то шуршит в кустах…", nikita: "idle", mulyazh: LURK, clipH: 594 },
   // The vignette carries both characters: Nikita and Муляж step aside for it.
   { title: "Муляж украл акты!", skippy: "Муляж выхватил акты! Удирает с папкой — скорее за ним!", nikita: null, mulyazh: null, clipH: 594 },
-  { title: "Муляж украл акты!", skippy: "Прыгнул через тропинку. Папка всё ещё у него!", nikita: "panic", mulyazh: JUMP, clipH: 594 },
+  { title: "Муляж украл акты!", skippy: "Прыгнул через тропинку. Папка все еще у него!", nikita: "panic", mulyazh: JUMP, clipH: 594 },
   { title: "Муляж украл акты!", skippy: "Теперь он за правым кустом!", nikita: "panic", mulyazh: { x: 920, y: 249, h: 313, pose: "peek_left" }, clipH: 594 },
-  { title: "Муляж украл акты!", skippy: "Спрятался вместе с папкой. Пойдём по его следу.", nikita: "panic", mulyazh: { x: 936, y: 449, h: 260, pose: "peek_left" }, clipH: 556 },
-  { title: "Муляж украл акты!", skippy: "След ведёт к архиву. Откройте карту и найдите акты.", nikita: "idle", mulyazh: null, clipH: 594, button: "Открыть карту" }
+  { title: "Муляж украл акты!", skippy: "Спрятался вместе с папкой. Пойдем по его следу.", nikita: "panic", mulyazh: { x: 936, y: 449, h: 260, pose: "peek_left" }, clipH: 556 },
+  { title: "Муляж украл акты!", skippy: "След ведет к архиву. Откройте карту и найдите акты.", nikita: "idle", mulyazh: null, clipH: 594, button: "Открыть карту" }
 ];
 
 export default function IntroScene({ state, onNext }: { state: GameState; onNext: () => void }) {

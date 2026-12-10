@@ -3,20 +3,26 @@ import { X, SlidersHorizontal } from "lucide-react";
 import type { GameState } from "../../shared/types";
 import HostControls from "./HostControls";
 
+export function HostPanelTrigger({ onOpen }: { onOpen: () => void }) {
+  return (
+    <button type="button" className="host-fab" onClick={onOpen} aria-label="Пульт ведущего" title="Пульт ведущего (H)">
+      <SlidersHorizontal size={16} strokeWidth={2.2} />
+    </button>
+  );
+}
+
 /** The host's remote as a drawer over the TV: opens from a quiet button in the bottom-left corner (or H). */
 export default function HostPanel({
   state,
   muted,
   onToggleMute,
   open,
-  onOpen,
   onClose
 }: {
   state: GameState;
   muted: boolean;
   onToggleMute: () => void;
   open: boolean;
-  onOpen: () => void;
   onClose: () => void;
 }) {
   // Stay mounted while closing so the slide-out can play.
@@ -41,9 +47,6 @@ export default function HostPanel({
 
   return (
     <>
-      <button type="button" className="host-fab" onClick={onOpen} aria-label="Пульт ведущего" title="Пульт ведущего (H)">
-        <SlidersHorizontal size={20} strokeWidth={2.2} />
-      </button>
       {mounted && (
         <>
           <div className="host-scrim" onClick={onClose} style={{ opacity: open ? 1 : 0 }} />

@@ -30,7 +30,7 @@ export function CharacterPicker({
       <PhoneHead bg={HEADS.lobby.bg} line={HEADS.lobby.line} dot={HEADS.lobby.dot} title="Охота за актами" />
       <div className="p-body">
         <h1 className="p-title anim-rise">Выбери себя</h1>
-        <p className="p-sub">Нажми на своё имя, чтобы занять место</p>
+        <p className="p-sub">Нажми на свое имя, чтобы занять место</p>
         <div className="pick-grid stagger">
           {CHARACTERS.map((c) => {
             const holder = state.players.find((p) => p.characterId === c.id);
@@ -136,7 +136,7 @@ export function FollowTvScreen({ state }: { state: GameState }) {
   const sub = route
     ? `Скоро Муляж запустит ${meta.id === 1 ? "первую" : "следующую"} ловушку: ${meta.short}.`
     : state.introStep < 2
-      ? "Муляж крадёт акты. Смотри на общем экране."
+      ? "Муляж крадет акты. Смотри на общем экране."
       : "Скоро Муляж запустит первую ловушку.";
   return (
     <>
@@ -148,7 +148,7 @@ export function FollowTvScreen({ state }: { state: GameState }) {
         <p className="p-sub">{sub}</p>
         <Illus bg="valley" src="/assets/sprites/mulyazh_peek_folder.webp" />
         <p className="p-sub p-center" style={{ marginTop: 24, fontSize: 20, fontWeight: 700, lineHeight: "36px" }}>
-          Когда раунд начнётся, появится для тебя задание.
+          Когда раунд начнется, появится для тебя задание.
         </p>
       </div>
     </>
@@ -158,7 +158,7 @@ export function FollowTvScreen({ state }: { state: GameState }) {
 /* ---- After the task ------------------------------------------------------------------------------- */
 
 const WIN_TITLE: Record<number, string> = { 1: "Задача закрыта!", 2: "Капча пройдена", 3: "Прод запущен", 4: "Замечания пойманы" };
-const MISS_SUB: Record<number, string> = { 1: "Задача осталась в работе", 2: "Проверка осталась незавершённой", 3: "Серверы остались отключены", 4: "Остались замечания в пути" };
+const MISS_SUB: Record<number, string> = { 1: "Задача осталась в работе", 2: "Проверка осталась незавершенной", 3: "Серверы остались отключены", 4: "Остались замечания в пути" };
 const OUT_TITLE: Record<number, string> = { 1: "Вечный созвон", 2: "Ты — нейросеть", 3: "Улетел в бэкап", 4: "Инструктаж ИБ" };
 
 /** The task is closed: own time, points and place; the common table is on the TV. */
@@ -176,9 +176,9 @@ export function DoneScreen({ state, me, waiting }: { state: GameState; me: Playe
       <PhoneHead bg={HEADS.done.bg} line={HEADS.done.line} dot={HEADS.done.dot} title={`Раунд ${round} из 4`} right="Задание выполнено" rightStyle={{ color: "#235E46" }} />
       <div className="p-body">
         <h1 className="p-title anim-rise" key={waiting ? "w" : "r"}>
-          {waiting ? "Готово! Ждём остальных" : WIN_TITLE[round]}
+          {waiting ? "Готово! Ждем остальных" : WIN_TITLE[round]}
         </h1>
-        <p className="p-sub">{waiting ? "Твоя задача закрыта. Дождёмся остальных — и покажем итоги." : "Задание выполнено. Твои очки — в итогах."}</p>
+        <p className="p-sub">{waiting ? "Твоя задача закрыта. Дождемся остальных — и покажем итоги." : "Задание выполнено. Твои очки — в итогах."}</p>
         {/* two lines of title while the others play: the smaller illustration keeps the card on screen */}
         <Illus bg={`r${round}`} characterId={me.characterId} pose="victory" short={waiting} check />
         <div className="p-card anim-pop" style={{ marginTop: 13.5 }}>
@@ -253,7 +253,7 @@ function WatchLine({ state }: { state: GameState }) {
   const round = state.phase === "round";
   return (
     <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", padding: "0 22px", marginTop: 11, fontSize: 16, fontWeight: 800, color: "#466174" }}>
-      <span>{round ? `Идёт раунд ${state.currentRound} ·` : state.phase === "awards" ? "Игра завершена" : "Ждём ведущего"}</span>
+      <span>{round ? `Идет раунд ${state.currentRound} ·` : state.phase === "awards" ? "Игра завершена" : "Ждем ведущего"}</span>
       {round && (
         <span style={{ fontSize: 20, color: state.timerLeft <= 5 ? "#AE2335" : "#225AA5", fontVariantNumeric: "tabular-nums" }}>
           {String(Math.floor(state.timerLeft / 60)).padStart(2, "0")}:{String(state.timerLeft % 60).padStart(2, "0")}
@@ -270,7 +270,7 @@ export function EliminatedScreen({ state, me }: { state: GameState; me: PlayerSt
       <PhoneHead bg={HEADS.lobby.bg} line={HEADS.lobby.line} dot={HEADS.lobby.dot} title="Охота за актами" right="Зритель" rightStyle={{ color: "#933E43" }} />
       <div className="p-body">
         <h1 className="p-title anim-rise">{OUT_TITLE[me.eliminatedInRound ?? 1]}</h1>
-        <p className="p-sub">{me.female ? "Ты выбыла" : "Ты выбыл"}, но всё ещё можешь подсказывать залу.</p>
+        <p className="p-sub">{me.female ? "Ты выбыла" : "Ты выбыл"}, но все еще можешь подсказывать залу.</p>
         <WatchLine state={state} />
         <div className="who">
           <span className="who-pad">
@@ -294,7 +294,7 @@ export function SpectatorScreen({ state }: { state: GameState }) {
       <PhoneHead bg={HEADS.lobby.bg} line={HEADS.lobby.line} dot={HEADS.lobby.dot} title="Охота за актами" right="Зритель" rightStyle={{ color: "#933E43" }} />
       <div className="p-body">
         <h1 className="p-title anim-rise">Ты зритель</h1>
-        <p className="p-sub">Игра уже идёт — болей за команду и подсказывай залу.</p>
+        <p className="p-sub">Игра уже идет — болей за команду и подсказывай залу.</p>
         <WatchLine state={state} />
         <p className="p-sub" style={{ marginTop: 40, fontSize: 23, fontWeight: 800, lineHeight: "28px", color: "#263A51" }}>
           Отправь реплику на ТВ

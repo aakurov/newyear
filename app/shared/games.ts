@@ -25,9 +25,9 @@ export const JIRA_INVITES: Invite[] = [
 
 /** Spam that can drop on top of the stack while the player is clearing it. */
 export const JIRA_SPAM: (Invite & { hint: string })[] = [
-  { id: "moved", title: "Синк перенесли", sub: "Перенос с 18:59 на 19:00", tone: "pink", hint: "Муляж перенёс синк. Он снова сверху." },
-  { id: "urgent", title: "Срочно после синка", sub: "Подключиться всё-таки нужно", tone: "yellow", hint: "Новое окно снова перекрыло задачу." },
-  { id: "meta", title: "Дейлик про дейлик", sub: "В повестке ещё один дейлик", tone: "blue", hint: "Ещё один дейлик. Закрывай верхнее окно." },
+  { id: "moved", title: "Синк перенесли", sub: "Перенос с 18:59 на 19:00", tone: "pink", hint: "Муляж перенес синк. Он снова сверху." },
+  { id: "urgent", title: "Срочно после синка", sub: "Подключиться все-таки нужно", tone: "yellow", hint: "Новое окно снова перекрыло задачу." },
+  { id: "meta", title: "Дейлик про дейлик", sub: "В повестке еще один дейлик", tone: "blue", hint: "Еще один дейлик. Закрывай верхнее окно." },
   { id: "last", title: "Последний созвон", sub: "Последний. Наверное.", tone: "cream", hint: "Поймай последнее новое приглашение." }
 ];
 

@@ -17,7 +17,7 @@ export const INK = {
 
 export const TV_FONT = '"Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif';
 
-/** Board title face of the mockup («Доска почёта»). */
+/** Board title face of the mockup («Доска почета»). */
 export const BOARD_FONT = '"Trebuchet MS", "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, sans-serif';
 
 /**

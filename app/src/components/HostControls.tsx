@@ -115,7 +115,7 @@ export default function HostControls({ state, muted, onToggleMute, showPhase = t
         <section className="ctl-card">
           <h3>Завязка</h3>
           <p className="ctl-note">
-            Кадр {state.introStep + 1} из 7 · идёт сама
+            Кадр {state.introStep + 1} из 7 · идет сама
           </p>
           <div className="ctl-row">
             <button type="button" className="btn ctl-btn" onClick={() => socket.emit("host:nextStep")}>
@@ -131,10 +131,17 @@ export default function HostControls({ state, muted, onToggleMute, showPhase = t
       {phase === "route" && (
         <section className="ctl-card">
           <h3>Маршрут</h3>
-          <p className="ctl-note">Раунд начнётся сам через несколько секунд.</p>
+          <p className="ctl-note">Правила появятся на телефонах через несколько секунд.</p>
           <button type="button" className="btn ctl-btn" onClick={() => socket.emit("host:nextStep")}>
-            Начать раунд сейчас
+            Показать правила сейчас
           </button>
+        </section>
+      )}
+
+      {phase === "rules" && (
+        <section className="ctl-card">
+          <h3>Правила на телефонах</h3>
+          <p className="ctl-note">Старт через <b>{clock(state.timerLeft)}</b></p>
         </section>
       )}
 
@@ -165,7 +172,7 @@ export default function HostControls({ state, muted, onToggleMute, showPhase = t
               Время вышло
             </button>
           </div>
-          <p className="ctl-note">«Коллеги спасены» закрывает задачи за всех, кто ещё играет, — выручка для зависшего телефона.</p>
+          <p className="ctl-note">«Коллеги спасены» закрывает задачи за всех, кто еще играет, — выручка для зависшего телефона.</p>
         </section>
       )}
 
@@ -180,7 +187,7 @@ export default function HostControls({ state, muted, onToggleMute, showPhase = t
 
       {(phase === "awards" || phase === "finale") && (
         <section className="ctl-card">
-          <h3>Ещё раз</h3>
+          <h3>Еще раз</h3>
           <div className="ctl-row">
             <button type="button" className="btn ctl-btn" onClick={() => socket.emit("host:restart", { keepPlayers: true })}>
               Рестарт с командой

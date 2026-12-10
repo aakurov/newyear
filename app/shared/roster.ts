@@ -46,7 +46,7 @@ export function counted(n: number, one: string, few: string, many: string): stri
   return `${n} ${form}`;
 }
 
-/** «Лёша», «Лёша и Дима», «Лёша, Дима и Никита» — nominative, or accusative for «спаси кого». */
+/** «Леша», «Леша и Дима», «Леша, Дима и Никита» — nominative, or accusative for «спаси кого». */
 export function joinNames(players: (Pick<CharacterDef, "shortName" | "accName"> | null | undefined)[], accusative = false): string {
   const names = players.filter(Boolean).map((p) => (accusative ? accName(p) : p!.shortName));
   if (names.length === 0) return "коллеги";
@@ -73,7 +73,7 @@ export function clock(sec: number): string {
 
 export const CHARACTERS: CharacterDef[] = [
   { id: "nikita", name: "Никита", shortName: "Никита", accName: "Никиту", female: false, portraitUrl: `${PORTRAITS}/nikita.webp`, photoUrl: "/assets/photos/nikita.jpg" },
-  { id: "lesha", name: "Лёша Мушкарев", shortName: "Лёша", accName: "Лёшу", female: false, portraitUrl: `${PORTRAITS}/lesha.webp`, photoUrl: "/assets/photos/lesha_mushkarev.jpg" },
+  { id: "lesha", name: "Леша Мушкарев", shortName: "Леша", accName: "Лешу", female: false, portraitUrl: `${PORTRAITS}/lesha.webp`, photoUrl: "/assets/photos/lesha_mushkarev.jpg" },
   { id: "denis", name: "Денис Рукосуев", shortName: "Денис", accName: "Дениса", female: false, portraitUrl: `${PORTRAITS}/denis.webp`, photoUrl: "/assets/photos/denis_rukosuev.jpg" },
   { id: "dima", name: "Дима Годван", shortName: "Дима", accName: "Диму", female: false, portraitUrl: `${PORTRAITS}/dima.webp`, photoUrl: "/assets/photos/dima_godvan.jpg" },
   { id: "irina", name: "Ирина Юрьевна", shortName: "Ирина Юрьевна", accName: "Ирину Юрьевну", female: true, portraitUrl: `${PORTRAITS}/irina.webp`, photoUrl: "/assets/photos/irina_yuryevna.jpg" },
@@ -88,25 +88,25 @@ export const ROUNDS: Record<RoundId, RoundMeta> = {
     id: 1,
     title: "Завал созвонов",
     short: "Созвоны",
-    durationSec: 20,
+    durationSec: 30,
     phoneTitle: "Закрой задачу",
     skippyStart: "Муляж завалил команду созвонами! Закройте окна и задачу в Jira.",
-    skippyMid: "Муляж шлёт новые приглашения! Освободите задачу и нажмите «Готово»."
+    skippyMid: "Муляж шлет новые приглашения! Освободите задачу и нажмите «Готово»."
   },
   2: {
     id: 2,
     title: "Проверка на нейросеть",
     short: "Капча",
-    durationSec: 18,
+    durationSec: 28,
     phoneTitle: "Капча ФГИС ТП",
     skippyStart: "Муляж записал коллег в боты! Найдите подпорку, лекарство и знак заверения.",
-    skippyMid: "Муляж ждёт промаха. Найдите три предмета по подсказкам."
+    skippyMid: "Муляж ждет промаха. Найдите три предмета по подсказкам."
   },
   3: {
     id: 3,
     title: "Прод не запускается",
     short: "Серверная",
-    durationSec: 22,
+    durationSec: 32,
     phoneTitle: "Подключи серверы",
     skippyStart: "Муляж сломал серверы! Сверьтесь со схемой, подключите кабели и подайте питание.",
     skippyMid: "Лишние порты мешают! Подключите кабели по схеме, подайте питание и запускайте прод."
@@ -115,10 +115,10 @@ export const ROUNDS: Record<RoundId, RoundMeta> = {
     id: 4,
     title: "Перехват замечаний",
     short: "Замечания",
-    durationSec: 20,
+    durationSec: 30,
     phoneTitle: "Перехвати замечания",
     skippyStart: "Муляж отправил замечания! Ловите исходящие листы в двух потоках до отправки.",
-    skippyMid: "Ловите жёлтые листы до лотка. Серые копии пропускайте."
+    skippyMid: "Ловите желтые листы до лотка. Серые копии пропускайте."
   }
 };
 

@@ -54,6 +54,7 @@ export type GamePhase =
   | "lobby"
   | "intro"
   | "route"
+  | "rules"
   | "round"
   | "outcome"
   | "results"
@@ -104,7 +105,7 @@ export interface RoundRow {
 export interface OutcomeInfo {
   roundId: RoundId;
   type: RoundOutcomeType;
-  /** TV headline of the outcome card («Лёша и Дима свободны») */
+  /** TV headline of the outcome card («Леша и Дима свободны») */
   headline: string;
   sub: string;
   skippy: string;

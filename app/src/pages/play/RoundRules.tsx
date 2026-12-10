@@ -1,0 +1,52 @@
+import type { GameState, RoundId } from "../../../shared/types";
+import { SHEETS_TARGET } from "../../../shared/games";
+import { clock } from "../../../shared/roster";
+import { HEADS, PhoneHead } from "./PhoneUi";
+
+const RULES: Record<RoundId, { title: string; art: string; steps: [string, string, string] }> = {
+  1: {
+    title: "Завал созвонов",
+    art: "calendar",
+    steps: ["Жми синий крестик на верхнем окне.", "Новые созвоны всплывают. Закрой их все.", "В Jira выбери «Готово» и подтверди."]
+  },
+  2: {
+    title: "Капча ФГИС ТП",
+    art: "cage",
+    steps: ["Прочитай подсказку над сеткой.", "Выбери три подходящих предмета.", "Нажми «Проверить три ответа»."]
+  },
+  3: {
+    title: "Подключи серверы",
+    art: "server",
+    steps: ["Найди нужные пары в схеме.", "Для каждой пары нажми кабель, затем порт.", "Нажми «Подать питание», затем «Запустить прод»."]
+  },
+  4: {
+    title: "Перехват замечаний",
+    art: "archive",
+    steps: ["Нажимай на желтые листы «К заказчику».", "Пропускай серые листы «Внутреннее».", `Поймай ${SHEETS_TARGET} листов до конца раунда.`]
+  }
+};
+
+export default function RoundRules({ state }: { state: GameState }) {
+  const round = state.currentRound ?? 1;
+  const rules = RULES[round];
+  const [bg, line] = HEADS.round[round - 1].split("|");
+
+  return (
+    <>
+      <PhoneHead bg={bg} line={line} title={`Раунд ${round} из 4`} />
+      <main className="p-rules">
+        <h1>{rules.title}</h1>
+        <img src={`/assets/art/trap-${rules.art}.webp`} alt="" />
+        <section aria-labelledby="round-rules-heading">
+          <h2 id="round-rules-heading">Как играть</h2>
+          <ol>
+            {rules.steps.map((step) => <li key={step}>{step}</li>)}
+          </ol>
+        </section>
+        <div className="p-rules-countdown" role="timer">
+          Старт через <b>{clock(state.timerLeft)}</b>
+        </div>
+      </main>
+    </>
+  );
+}

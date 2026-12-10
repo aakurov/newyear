@@ -1,5 +1,5 @@
 import type { GameState, RoundId } from "../../../shared/types";
-import { ROUND_IDS, ROUNDS } from "../../../shared/roster";
+import { ROUND_IDS, ROUNDS, clock } from "../../../shared/roster";
 import { Backdrop, Btn, Fit, INK, Panel, Txt } from "../../components/ui";
 import { TickIcon } from "../../components/icons";
 
@@ -72,9 +72,17 @@ export default function RouteScene({ state, onNext }: { state: GameState; onNext
         );
       })}
 
-      <Btn x={48} y={606} w={224} h={57} r={12} bg="#FFD568" size={16} onClick={onNext} className="anim-rise" style={{ animationDelay: "380ms" }}>
-        {GO_LABEL[current]}
-      </Btn>
+      {state.phase === "rules" ? (
+        <Panel x={48} y={606} w={395} h={57} r={14} bg="#FFF9EA" border="#E6C77E" className="anim-pop">
+          <Txt x={17} y={15} w={361} size={22} style={{ fontVariantNumeric: "tabular-nums" }}>
+            Правила на телефонах · {clock(state.timerLeft)}
+          </Txt>
+        </Panel>
+      ) : (
+        <Btn x={48} y={606} w={224} h={57} r={12} bg="#FFD568" size={16} onClick={onNext} className="anim-rise" style={{ animationDelay: "380ms" }}>
+          {GO_LABEL[current]}
+        </Btn>
+      )}
     </div>
   );
 }
