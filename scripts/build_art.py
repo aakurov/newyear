@@ -227,18 +227,23 @@ WAVING = {"andrey", "denis", "maks"}
 
 
 def drop_raised_hand(crop: np.ndarray) -> None:
-    """Row by row from the eyes down, keep only the outline the head continues into (neck, shoulders)."""
+    """Row by row from the forehead down, keep only the outline the head continues into (neck, shoulders)."""
     alpha = crop[..., 3]
-    prev_lo = prev_hi = alpha.shape[1] // 2
-    for y in range(alpha.shape[0] // 4, alpha.shape[0]):
+    h, w = alpha.shape
+    start_y = h // 4
+    init_runs = runs(alpha[start_y] > 40)
+    if init_runs:
+        prev_lo, prev_hi = max(init_runs, key=lambda r: min(r[1], w // 2 + 20) - max(r[0], w // 2 - 20))
+    else:
+        prev_lo = prev_hi = w // 2
+    for y in range(start_y, h):
         found = runs(alpha[y] > 40)
         if not found:
             continue
         # the run with the most overlap with the one kept on the previous row
         lo, hi = max(found, key=lambda r: min(r[1], prev_hi) - max(r[0], prev_lo))
-        # the last rows: the forearm joins the shoulder, so the run grows to the left — cut it where
-        # the shoulder edge was on the previous row
-        if prev_lo - lo > 12:
+        # below the chin, the forearm joins the shoulder, so the run suddenly jumps left — cut it
+        if y > int(h * 0.62) and prev_lo - lo > 12:
             lo = prev_lo - 4
         row = alpha[y]
         row[: max(0, lo - 2)] = 0
@@ -260,12 +265,16 @@ def cmd_portraits() -> None:
         alpha = arr[..., 3]
         top = int(np.nonzero(alpha.any(axis=1))[0][0])
         cx = head_centre(alpha, top)
-        # One square for every face: the hair starts a little below the top edge, the chin sits
-        # above the middle, the neck and the shoulders fill the bottom of the sticker.
+        # One true square for every face (padded with transparency when the sprite is narrower than `side`,
+        # so slim standing figures like Irina or Tatyana are never stretched horizontally).
         side = 270 if cid == "mulyazh" else 236
-        x0 = max(0, min(sprite.width - side, cx - side // 2))
+        x0 = cx - side // 2
         y0 = max(0, top - 10)
-        crop = arr[y0 : y0 + side, x0 : x0 + side].copy()
+        crop = np.zeros((side, side, 4), dtype=np.uint8)
+        sx0, sx1 = max(0, x0), min(sprite.width, x0 + side)
+        sy0, sy1 = max(0, y0), min(sprite.height, y0 + side)
+        dx0, dy0 = sx0 - x0, sy0 - y0
+        crop[dy0 : dy0 + (sy1 - sy0), dx0 : dx0 + (sx1 - sx0)] = arr[sy0:sy1, sx0:sx1]
         if cid in WAVING:
             drop_raised_hand(crop)
         face = Image.fromarray(crop, "RGBA").resize((big, big), Image.Resampling.LANCZOS)
