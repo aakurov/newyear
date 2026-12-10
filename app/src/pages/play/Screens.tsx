@@ -308,7 +308,7 @@ export function SpectatorScreen({ state }: { state: GameState }) {
 /** «Твой итог» — the nomination the player takes home. */
 export function NominationScreen({ state, me }: { state: GameState; me: PlayerState }) {
   const award = state.finale?.awards.find((a) => a.winnerCharacterId === me.characterId) ?? null;
-  const title = award ? award.title : me.alive ? "Выживший герой" : OUT_TITLE[me.eliminatedInRound ?? 1];
+  const title = award ? award.title : me.alive ? (me.female ? "Победительница" : "Победитель") : OUT_TITLE[me.eliminatedInRound ?? 1];
   const color = award ? "#78521A" : me.alive ? "#245A3D" : "#8B453F";
   // «Повелитель костылей» and the like must stay on one line of a 390 px phone
   const size = Math.max(24, Math.min(34, Math.floor(346 / (0.6 * Math.max(1, title.length)))));

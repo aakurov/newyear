@@ -165,7 +165,10 @@ def cmd_characters() -> None:
         out = master(name)
         im.save(out, "PNG", optimize=True)
         twin = PUB / "sprites" / f"{name}.webp"
-        q = save_webp(im, twin, 88, STILL_BUDGET_KB)
+        close_up = name.startswith("nikita_") or (
+            name.endswith(("_victory", "_panic")) and name.split("_", 1)[0] in EMPLOYEES
+        )
+        q = save_webp(im, twin, 95 if close_up else 88, STILL_BUDGET_KB)
         live = "loop" if name in LIVE_POSES else "still"
         print(f"  {name:20s} {im.size[0]:4d}x{im.size[1]:<4d} master {out.stat().st_size // 1024:4d} KB  twin q{q:<3d} {twin.stat().st_size // 1024:4d} KB  {live}")
 
@@ -174,7 +177,7 @@ def cmd_story() -> None:
     """«Муляж выхватывает акты»: both figures of the scene stay together (two separate outlines)."""
     im = cut_out(ART_V3 / "scene-acts-snatch.webp")
     out = PUB / "art" / "scene-acts-snatch.webp"
-    q = save_webp(im, out, 88, 260)
+    q = save_webp(im, out, 95, 260)
     print(f"  art/scene-acts-snatch.webp  {im.size[0]}x{im.size[1]}  q{q}  {out.stat().st_size // 1024} KB")
 
 

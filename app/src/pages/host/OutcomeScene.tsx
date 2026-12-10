@@ -25,26 +25,19 @@ function FirstRound({ state, o, onNext }: { state: GameState; o: OutcomeInfo; on
   // Two long patronymics would have to shrink the headline to a caption: the mockup's own
   // «Ловушка открылась» stays, the freed colleagues are right there in the scene.
   const headline = ok && fitSize(o.headline, 52, 640) < 44 ? "Ловушка открылась" : o.headline;
-  // The victory loop is a jump of about 75 px inside a taller frame: the mockup's standing spot
-  // would send the heads behind the headline card at the top of the leap, so the pair stands lower.
-  const JUMP_SINK = 46;
-  const pair = ok
-    ? [
-        { cx: 373.5, bottom: 558 + JUMP_SINK, h: 340 },
-        { cx: 633.5, bottom: 561 + JUMP_SINK, h: 350 }
-      ]
-    : [
-        { cx: 347.5, bottom: 561, h: 337 },
-        { cx: 613.5, bottom: 565, h: 347 }
-      ];
-  const lone = ok ? { cx: 504, bottom: 560 + JUMP_SINK, h: 345 } : { cx: 480, bottom: 563, h: 342 };
+  const pair = [
+    { cx: 347.5, bottom: 561, h: 337 },
+    { cx: 613.5, bottom: 565, h: 347 }
+  ];
+  const lone = { cx: 480, bottom: 563, h: 342 };
 
   return (
     <div className="anim-scene" style={{ position: "absolute", inset: 0 }}>
       <Backdrop name="r1" />
       {shown.map((p, i) => {
         const slot = shown.length >= 2 ? pair[i] : lone;
-        return <Figure key={p.playerId} id={p.characterId} pose={ok ? "victory" : "panic"} cx={slot.cx} bottom={720 - slot.bottom} h={slot.h} className="anim-pop" alt={p.shortName} />;
+        const pose = o.eliminatedIds.includes(p.playerId) ? "panic" : "victory";
+        return <Figure key={p.playerId} id={p.characterId} pose={pose} live={false} cx={slot.cx} bottom={720 - slot.bottom} h={slot.h} className="anim-pop" alt={p.shortName} />;
       })}
       <Figure id="mulyazh" pose={ok ? "caught" : "press"} cx={ok ? 1073.5 : 1053} top={ok ? 173 : 174} h={ok ? 385 : 386} className="anim-pop" alt="Мистер Муляж" />
 
@@ -85,9 +78,9 @@ function Plate({ state, o, onNext }: { state: GameState; o: OutcomeInfo; onNext:
   return (
     <div className="anim-scene" style={{ position: "absolute", inset: 0 }}>
       <Backdrop name={`r${o.roundId}`} />
-      {second && <Figure id={second.characterId} pose="panic" cx={820} bottom={720 - 600} h={430} className="anim-pop" alt={second.shortName} />}
+      {second && <Figure id={second.characterId} pose="panic" live={false} cx={820} bottom={720 - 600} h={430} className="anim-pop" alt={second.shortName} />}
       {hero ? (
-        <Figure id={hero.characterId} pose={ok ? "victory" : "panic"} cx={956} bottom={720 - 623} h={503} className="anim-pop" alt={hero.shortName} />
+        <Figure id={hero.characterId} pose={ok ? "victory" : "panic"} live={false} cx={956} bottom={720 - 623} h={503} className="anim-pop" alt={hero.shortName} />
       ) : (
         <Figure id="mulyazh" pose="smug" cx={956} bottom={720 - 623} h={503} className="anim-pop" alt="Мистер Муляж" />
       )}

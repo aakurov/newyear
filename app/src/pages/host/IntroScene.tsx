@@ -66,6 +66,7 @@ export default function IntroScene({ state, onNext }: { state: GameState; onNext
             key={`nikita-${nikitaPose}`}
             id="nikita"
             pose={nikitaPose}
+            live={false}
             cx={633}
             top={178}
             h={395}

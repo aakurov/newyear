@@ -33,8 +33,8 @@ const PRELOAD_FIRST = [
   "/assets/sprites/mulyazh_jump.webp",
   "/assets/sprites/nikita_holds.webp",
   "/assets/art/scene-acts-snatch.webp",
-  "/assets/anim/nikita_idle.webp",
-  "/assets/anim/nikita_panic.webp",
+  "/assets/sprites/nikita_idle.webp",
+  "/assets/sprites/nikita_panic.webp",
   "/assets/anim/mulyazh_smug.webp"
 ];
 const PRELOAD_LATER = [
@@ -139,7 +139,7 @@ export default function HostScreen() {
     if (state.players.length > 0 || phase !== "lobby") warm(PRELOAD_LATER, seen.current);
     for (const p of state.players) {
       warm(["panic", "victory", "idle"].map((pose) => `/assets/anim/${p.characterId}_${pose}.webp`), seen.current);
-      warm([p.portraitUrl], seen.current);
+      warm([p.portraitUrl, `/assets/sprites/${p.characterId}_victory.webp`, `/assets/sprites/${p.characterId}_panic.webp`], seen.current);
     }
   }, [phase, characters, state]);
 
@@ -148,7 +148,7 @@ export default function HostScreen() {
   useEffect(() => setSfxMuted(muted), [muted]);
   const music = useRef<HTMLAudioElement>(null);
   const [musicBlocked, setMusicBlocked] = useState(false);
-  const musicEnabled = Boolean(state) && !muted;
+  const musicEnabled = (phase === "lobby" || phase === "round") && !muted;
   const musicSource = !phase || phase === "lobby" ? "/assets/audio/lobby.mp3" : "/assets/audio/competition.mp3";
   const startMusic = useCallback(() => {
     const audio = music.current;
@@ -285,16 +285,16 @@ export default function HostScreen() {
         {state && <ShoutLayer reactions={state.reactions} />}
         {state && <HostPanelTrigger onOpen={() => setPanelOpen(true)} />}
         {!reduced && <Iris mode={iris} />}
+        {state && (
+          <HostPanel
+            state={state}
+            muted={state.hostMuted}
+            onToggleMute={() => socket.emit("host:setMuted", !state.hostMuted)}
+            open={panelOpen}
+            onClose={closePanel}
+          />
+        )}
       </Stage>
-      {state && (
-        <HostPanel
-          state={state}
-          muted={state.hostMuted}
-          onToggleMute={() => socket.emit("host:setMuted", !state.hostMuted)}
-          open={panelOpen}
-          onClose={closePanel}
-        />
-      )}
       {!state && (
         <div className="anim-toast" style={{ position: "fixed", left: "50%", top: "50%", background: "#FFFCF0", color: INK.tv, border: "1.5px solid #DEC17A", borderRadius: 20, padding: "18px 30px", fontSize: 24, fontWeight: 800, textAlign: "center" }}>
           Подключаемся к серверу игры…

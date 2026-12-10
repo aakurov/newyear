@@ -124,9 +124,10 @@ export function Illus({
   src?: string;
 }) {
   const figure = src ?? (characterId && pose ? `/assets/sprites/phone/${characterId}_${pose}.webp` : null);
+  const sharpVictory = !src && characterId && pose === "victory" ? `/assets/sprites/${characterId}_victory.webp 2x` : undefined;
   return (
     <div className={`p-illus${short ? " p-illus-short" : ""}`} style={{ backgroundImage: `url("/assets/bg/phone/${bg}.webp")` }}>
-      {figure && <img src={figure} alt="" draggable={false} className={`p-figure${short ? " p-figure-short" : ""}`} />}
+      {figure && <img src={figure} srcSet={sharpVictory} alt="" draggable={false} className={`p-figure${short ? " p-figure-short" : ""}`} />}
       {check && (
         <span className="p-check anim-pop">
           <CheckIcon size={26} />

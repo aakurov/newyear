@@ -56,7 +56,7 @@ export default function ResultsScene({ state, onNext }: { state: GameState; onNe
     <div className="anim-scene" style={{ position: "absolute", inset: 0 }}>
       <Backdrop name={`r${round}`} />
       {leader ? (
-        <Figure id={leader.characterId} pose="victory" cx={1049.5} bottom={720 - 483} h={405} className="anim-pop" alt={leader.shortName} />
+        <Figure id={leader.characterId} pose="victory" live={false} cx={1049.5} bottom={720 - 483} h={405} className="anim-pop" alt={leader.shortName} />
       ) : (
         <Figure id="mulyazh" pose="smug" cx={1049.5} bottom={720 - 483} h={405} className="anim-pop" alt="Мистер Муляж" />
       )}

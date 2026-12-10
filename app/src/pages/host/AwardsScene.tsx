@@ -94,7 +94,7 @@ export default function AwardsScene({ state, onRestart }: { state: GameState; on
         {/* survivors */}
         <Panel x={35} y={134} w={405} h={456} r={26} bg="#F2F7E7" border="#D0D9BA" className="anim-rise" style={{ animationDelay: "60ms" }}>
           <Txt x={26} y={18} size={29} color="#21583C">
-            Выжившие
+            Победители
           </Txt>
           {survivors.map((p, i) => {
             const m = MEDALS[i];
