@@ -95,7 +95,10 @@ export default function Round3Patch({ onWin }: { state: GameState; onWin: () => 
       </div>
 
       <div className="patch-panel" style={{ "--pk": k } as CSSProperties}>
-        <b className="patch-cables">Кабели</b>
+        <b className="patch-cables">
+          <img src="/assets/ui/server_plug.webp" alt="" draggable={false} className="patch-head-ico" />
+          Кабели
+        </b>
         <b className="patch-ports">Патч-панель</b>
 
         {/* the wires, drawn from the plug to the contact */}
@@ -156,7 +159,8 @@ export default function Round3Patch({ onWin }: { state: GameState; onWin: () => 
       </div>
 
       <div style={{ margin: "0 22px" }}>
-        <button type="button" className={`p-btn patch-action${ready ? " patch-action-ready" : ""}`} disabled={!ready} onClick={main}>
+        <button type="button" className={`p-btn patch-action${ready ? (power ? " patch-action-go" : " patch-action-ready") : ""}`} disabled={!ready} onClick={main}>
+          <img src="/assets/ui/power_bolt.webp" alt="" draggable={false} className="patch-btn-ico" />
           {mainLabel}
         </button>
       </div>

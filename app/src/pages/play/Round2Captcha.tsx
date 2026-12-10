@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { GameState } from "../../../shared/types";
 import { CAPTCHA_HINTS, CAPTCHA_SETS, CAPTCHA_TILES } from "../../../shared/games";
 import { sfxClick, sfxFail, sfxSuccess } from "../../lib/sfx";
-import { CheckIcon, Glyph } from "../../components/icons";
+import { CheckIcon } from "../../components/icons";
 import { SkippyHint } from "./PhoneUi";
 import { useCompactViewport } from "../../lib/hooks";
 
@@ -93,7 +93,14 @@ export default function Round2Captcha({ state, onWin }: { state: GameState; onWi
             return (
               <button type="button" key={tile.id} className={`cap-tile${on ? " cap-tile-on" : ""}`} aria-pressed={on} onClick={() => toggle(tile.id)}>
                 <span className={`cap-ico${on ? " anim-pop" : ""}`}>
-                  <Glyph icon={tile.icon} size={compact ? 21 : 25} />
+                  <img
+                    src={`/assets/ui/${tile.icon}.webp`}
+                    alt=""
+                    draggable={false}
+                    width={compact ? 38 : 46}
+                    height={compact ? 38 : 46}
+                    className="cap-sticker"
+                  />
                 </span>
                 <span className="cap-label">{tile.label}</span>
                 {on && (

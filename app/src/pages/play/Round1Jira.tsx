@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { GameState } from "../../../shared/types";
 import { JIRA_HINTS, JIRA_INVITES, JIRA_SPAM, JIRA_SPAM_COUNT, type Invite, type InviteTone } from "../../../shared/games";
 import { sfxClick, sfxFail, sfxPop, sfxSuccess } from "../../lib/sfx";
-import { CrossIcon, JiraIcon } from "../../components/icons";
+import { CrossIcon } from "../../components/icons";
 import { SkippyHint } from "./PhoneUi";
 
 const TONE: Record<InviteTone, string> = { blue: "#D9EBFE", yellow: "#FFF0CC", pink: "#FFDCD4", purple: "#F1DCF9", cream: "#FBEFD6" };
@@ -96,7 +96,7 @@ export default function Round1Jira({ onWin }: { state: GameState; onWin: () => v
     <>
       <div className={`jira${nudge === "task" ? " anim-shake" : ""}`}>
         <div className="jira-bar">
-          <JiraIcon size={30} />
+          <img src="/assets/ui/jira_badge.webp" alt="" draggable={false} className="ui-ico-jira" />
           <span>
             Jira <i>/</i> ФГИС-42
           </span>
@@ -146,6 +146,7 @@ export default function Round1Jira({ onWin }: { state: GameState; onWin: () => v
             >
               <div key={fresh === invite.id ? `${invite.id}-in` : invite.id} className={`invite-box${fresh === invite.id ? " anim-drop" : ""}${nudge === invite.id ? " anim-shake" : ""}`}>
                 <div className="invite-head" style={{ background: TONE[invite.tone] }}>
+                  <img src="/assets/ui/calendar_bell.webp" alt="" draggable={false} className="invite-bell" />
                   <span>Календарь Муляжа</span>
                 </div>
                 <div className="invite-title">{invite.title}</div>

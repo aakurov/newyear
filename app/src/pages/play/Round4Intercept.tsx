@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import type { GameState } from "../../../shared/types";
 import { SHEETS_INTERNAL, SHEETS_OUTGOING, SHEETS_TARGET, SHEETS_BATCH } from "../../../shared/games";
 import { sfxClick, sfxFail, sfxPop, sfxSuccess } from "../../lib/sfx";
-import { BasketIcon } from "../../components/icons";
 import { SkippyHint } from "./PhoneUi";
 import { useCompactViewport } from "../../lib/hooks";
 
@@ -179,7 +178,7 @@ export default function Round4Intercept({ paused, onWin }: { state: GameState; p
         <div className="sheet-lane" style={{ left: 9 }} />
         <div className="sheet-lane" style={{ left: 175 }} />
         <div className={`sheet-tray${hotNow ? " sheet-tray-hot" : ""}`} key={hotNow ? "hot" : "cool"}>
-          <BasketIcon width={44} />
+          <img src="/assets/ui/inbox_tray.webp" alt="" draggable={false} className="sheet-tray-ico" />
           Заказчику
         </div>
         {sheets.map((s) => (
@@ -187,7 +186,7 @@ export default function Round4Intercept({ paused, onWin }: { state: GameState; p
             type="button"
             key={s.id}
             className={`sheet${s.kind === "in" ? " sheet-grey" : ""}${popId === s.id ? " sheet-caught" : ""}`}
-            style={{ left: s.lane === 0 ? 12 : 178, transform: `translateY(${START_Y}px)`, opacity: s.kind === "in" ? 0.78 : 1 }}
+            style={{ left: s.lane === 0 ? 12 : 178, transform: `translateY(${START_Y}px)`, opacity: s.kind === "in" ? 0.82 : 1 }}
             ref={(el) => {
               if (el) els.current.set(s.id, el);
               else els.current.delete(s.id);
@@ -195,6 +194,7 @@ export default function Round4Intercept({ paused, onWin }: { state: GameState; p
             aria-label={s.kind === "out" ? `Замечание «${s.title}» — лови` : "Внутренняя копия — не трогай"}
             onClick={() => tap(s)}
           >
+            {s.kind === "out" && <img src="/assets/ui/stamp_alert.webp" alt="" draggable={false} className="sheet-alert-ico" />}
             <b>{s.title}</b>
             {s.kind === "out" ? <i>! К ЗАКАЗЧИКУ</i> : <i>Внутреннее</i>}
           </button>
