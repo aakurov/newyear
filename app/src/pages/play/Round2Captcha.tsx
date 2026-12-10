@@ -11,7 +11,7 @@ const WRONG_MS = 1600;
 
 /**
  * Round 2 «Капча ФГИС ТП»: six cards, two of them keep production up. The moment two are chosen
- * Mr. Mulyazh covers the clients with a mustache sticker (once a round) — tap it to peel it. A wrong
+ * Mr. Mulyazh covers the plantain with a mustache sticker (once a round) — tap it to peel it. A wrong
  * pair is dropped right on the grid; the round timer keeps running.
  */
 export default function Round2Captcha({ onWin }: { state: GameState; onWin: () => void }) {
@@ -72,7 +72,7 @@ export default function Round2Captcha({ onWin }: { state: GameState; onWin: () =
       setHint(CAPTCHA_HINTS.one);
       return;
     }
-    // Two cards chosen: Mr. Mulyazh slaps his sticker over the clients — once a round.
+    // Two cards chosen: Mr. Mulyazh covers the plantain once per round.
     if (!stuck) {
       setStuck(true);
       setSticker(true);

@@ -134,7 +134,7 @@ export const CAPTCHA_TILES: CaptchaTile[] = [
 /** The two cards the riddle asks for, in any order. Never named in the rules or the hints before the check. */
 export const CAPTCHA_ANSWER: readonly string[] = ["crutch", "plantain"];
 /** The card Mr. Mulyazh covers with the mustache sticker once two cards are chosen. */
-export const CAPTCHA_STICKER_CARD = "clients";
+export const CAPTCHA_STICKER_CARD = "plantain";
 
 export const CAPTCHA_CLUE = "Один помогает ходить, другой прикладывают к ссадине.";
 
