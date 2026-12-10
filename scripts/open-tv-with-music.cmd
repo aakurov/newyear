@@ -10,4 +10,6 @@ if not exist "%CHROME%" (
     exit /b 1
 )
 
-start "" "%CHROME%" --user-data-dir="%LOCALAPPDATA%\FGIS-TV-Chrome" --autoplay-policy=no-user-gesture-required --no-first-run --no-default-browser-check --app="https://fgis-tp-hunt.onrender.com/host"
+set "TV_URL=https://fgis-tp-hunt.onrender.com/host"
+if /i "%~1"=="local" set "TV_URL=http://127.0.0.1:3000/host"
+start "" "%CHROME%" --user-data-dir="%LOCALAPPDATA%\FGIS-TV-Chrome" --autoplay-policy=no-user-gesture-required --no-first-run --no-default-browser-check --app="%TV_URL%"
