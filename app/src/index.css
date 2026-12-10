@@ -66,6 +66,8 @@ body,
   color: var(--ink);
   background: #1b2430;
   overflow-x: hidden;
+  /* engines that know `clip` get no scroll container here: a scene that slides in never makes a classic scrollbar flash */
+  overflow-x: clip;
   overscroll-behavior: none; /* no pull-to-refresh / rubber band while the round timer runs */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -346,6 +348,19 @@ img {
   }
 }
 
+@keyframes ringBell {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  30% {
+    transform: rotate(-7deg);
+  }
+  65% {
+    transform: rotate(5deg);
+  }
+}
+
 @keyframes blink {
   0%,
   100% {
@@ -506,6 +521,12 @@ img {
   animation: blink 1.4s linear infinite;
 }
 
+/* Mr. Mulyazh's bell and his cutters tremble while the 2.6 seconds run out */
+.anim-ring {
+  animation: ringBell 420ms var(--ease-in-out) infinite;
+  will-change: transform;
+}
+
 .fx-bob {
   animation: gentleBob 2.8s var(--ease-in-out) infinite;
   will-change: transform;
@@ -527,6 +548,12 @@ img {
 .anim-toast {
   animation: toastIn var(--dur-base) var(--ease-out) both;
 }
+/* A full-screen layer (the reconnect screen, the host's pause) fades in where it is: the toast's
+   −50 % belongs to a card hanging on `left: 50 %` and would push the layer half a screen left. */
+.p-overlay.anim-toast,
+.p-pause.anim-toast {
+  animation-name: fadeOnly;
+}
 
 /* The host paused the round: the loops freeze in place. Entrance animations keep running, so a
    scene that mounts while paused (a reloaded TV) still shows all of its cards. */
@@ -535,7 +562,8 @@ img {
 .is-paused .fx-fly,
 .is-paused .anim-urgent,
 .is-paused .anim-blink,
-.is-paused .anim-hop {
+.is-paused .anim-hop,
+.is-paused .anim-ring {
   animation-play-state: paused;
 }
 
@@ -804,64 +832,204 @@ img {
   color: #233c53;
   display: flex;
   flex-direction: column;
-  overflow-x: clip;
+  /* the scene comes in at scale 1.02: without the clip its edges made a classic scrollbar flash on desktop engines */
+  overflow: clip;
   padding-bottom: env(safe-area-inset-bottom);
   touch-action: manipulation;
   -webkit-overflow-scrolling: touch;
 }
 
-.p-rules {
+/* Before every round: «Что сделал Муляж», then «Ожидание старта» (the rules and the countdown).
+   The round's tint and ink come from the component as --tint / --ink. */
+.p-start {
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: clamp(10px, 2dvh, 18px);
-  padding: clamp(12px, 2.5dvh, 24px) 22px 16px;
+  padding: 13px 22px calc(14px + env(safe-area-inset-bottom));
 }
-.p-rules h1 {
+.p-start h1 {
   margin: 0;
-  font-size: clamp(27px, 8vw, 35px);
-  line-height: 1.08;
+  font-size: clamp(25px, 7.7vw, 30px);
+  line-height: 1.14;
   font-weight: 800;
+  color: #263a51;
 }
-.p-rules > img {
-  width: 100%;
-  height: clamp(85px, 24dvh, 218px);
+.p-start-sub {
+  margin: 5px 0 0;
+  font-size: clamp(14px, 4.1vw, 16px);
+  font-weight: 600;
+  line-height: 1.2;
+  color: #415c71;
+}
+.p-start-art {
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  margin-top: clamp(9px, 1.9dvh, 17px);
+  height: clamp(150px, 32.7dvh, 276px);
+  border-radius: 22px;
+  overflow: hidden;
+}
+.p-start-art img {
+  height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+  object-position: bottom;
+}
+/* «Ожидание старта»: a shorter panel, the cut-out sits whole in it */
+.p-start-rules .p-start-art {
+  align-items: center;
+  height: clamp(108px, 24.9dvh, 210px);
+}
+.p-start-rules .p-start-art img {
+  height: auto;
+  max-height: 96%;
+  margin-bottom: 5%;
+}
+.p-start-skippy {
+  flex: none;
+  width: clamp(28px, 8.7vw, 34px);
+  height: auto;
   object-fit: contain;
 }
-.p-rules section {
-  padding: 13px 14px;
-  border-radius: 19px;
-  border: 1px solid #e5ce99;
-  background: #fffdf6;
+.p-start-skippy-card {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: clamp(9px, 2.2dvh, 20px) 0;
+  padding: clamp(10px, 2dvh, 17px) 14px;
+  border-radius: 20px;
+  background: #f4ead5;
 }
-.p-rules h2 {
-  margin: 0 0 8px;
-  font-size: 20px;
-}
-.p-rules ol {
-  margin: 0;
-  padding-inline-start: 25px;
-  display: grid;
-  gap: 6px;
-  font-size: 16px;
-  line-height: 1.3;
-}
-.p-rules li {
-  padding-inline-start: 4px;
-}
-.p-rules li::marker {
-  color: #215ca5;
+.p-start-skippy-card b {
+  display: block;
+  font-size: 15px;
   font-weight: 800;
+  line-height: 19px;
+  color: #624477;
 }
-.p-rules-countdown {
+.p-start-skippy-card p {
+  margin: 3px 0 0;
+  font-size: clamp(13.5px, 4.1vw, 16px);
+  font-weight: 700;
+  line-height: 1.22;
+  color: #233c53;
+}
+.p-start-next {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   margin-top: auto;
-  padding: 12px;
-  text-align: center;
-  border-radius: 15px;
-  background: #deeffc;
-  color: #1e4c83;
+  min-height: clamp(48px, 7.1dvh, 60px);
+  padding: 0 16px;
+  border: 0;
+  border-radius: 18px;
+  color: var(--ink);
+  font: inherit;
+  font-size: clamp(16px, 4.6vw, 18px);
   font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.p-start-next:active {
+  transform: scale(0.97);
+}
+.p-start-how {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: clamp(10px, 2.8dvh, 25px);
+}
+.p-start-how-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.p-start-how h2 {
+  margin: 0;
+  font-size: clamp(16px, 4.9vw, 19px);
+  font-weight: 800;
+  line-height: 24px;
+  color: #263a51;
+}
+.p-start-how ol {
+  list-style: none;
+  counter-reset: step;
+  display: grid;
+  gap: clamp(7px, 1.5dvh, 13px);
+  margin: clamp(10px, 2.2dvh, 20px) 0 0;
+  padding: 0;
+}
+.p-start-how li {
+  counter-increment: step;
+  position: relative;
+  padding-left: 38px;
+  font-size: clamp(13px, 3.85vw, 15px);
+  font-weight: 700;
+  line-height: 1.27;
+  color: #233c53;
+}
+.p-start-how li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: -1px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--tint);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+}
+.p-start-countdown {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: clamp(10px, 2.4dvh, 22px);
+  min-height: clamp(46px, 7.8dvh, 66px);
+  padding: 0 16px;
+  border-radius: 18px;
+  color: var(--ink);
+  font-size: clamp(16px, 4.6vw, 18px);
+  font-weight: 800;
+}
+.p-start-countdown b {
+  font-size: clamp(22px, 6.9vw, 27px);
   font-variant-numeric: tabular-nums;
+}
+
+/* how much of Mr. Mulyazh's 2.6-second window is left: a bar in the yellow button, driven by the phone's frames */
+.fx-window {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 6px;
+  background: #e0523f;
+  transform-origin: left center;
+  will-change: transform;
+}
+/* the round is won: a green line replaces the last button until the result screen takes over */
+.p-passed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  border-radius: 14px;
+  background: #c9e9cf;
+  color: #1f6b4a;
+  font-size: 17px;
+  font-weight: 800;
 }
 
 /* header band: the mockup's 107 px, plus the notch on real phones */
@@ -879,6 +1047,25 @@ img {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+/* round 4 plays inside a mail app «ФГИС ТП / Исходящие»: paper band, a green line along the top edge */
+.p-head-mail::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc(4px + env(safe-area-inset-top));
+  background: #2f7d5e;
+}
+.p-head-mail .p-head-title b {
+  font-weight: 800;
+}
+.p-head-mail .p-head-title i {
+  padding: 0 3px;
+  font-style: normal;
+  font-weight: 600;
+  color: #8a97a3;
 }
 .p-dot {
   flex: none;
@@ -1188,6 +1375,11 @@ img {
   line-height: 18px;
   color: #233c53;
 }
+/* in a round the hint sits at the bottom of the screen, under the thumb; the mini-game takes the room above */
+.p-body-round .p-skippy {
+  margin-top: auto;
+  padding-top: 10px;
+}
 .p-skippy-text b {
   display: block;
   font-size: 13px;
@@ -1394,37 +1586,35 @@ img {
   color: #415c71;
 }
 
-/* round 1: Jira under a pile of invites */
+/* round 1: the Jira task under a pile of invites. The bottom of the card is the windows' place. */
 .jira {
+  --jira-btn-h: clamp(46px, 6.4dvh, 50px);
   position: relative;
-  margin: 26px 20px 0;
-  height: 433.83px;
+  /* takes the room the screen has for it (up to the mockup's card), never less than the task needs */
+  flex: 1 1 auto;
+  min-height: 296px;
+  max-height: 452px;
+  margin: 15px 20px 0;
+  padding: 0 14px 96px;
+  border: 1.5px solid #a9cfe9;
   border-radius: 22px;
-  border: 2px solid #263a51;
-  background: linear-gradient(180deg, #ffffff 0%, #fffdf5 100%);
-  box-shadow: 0 4px 0 rgba(38, 58, 81, 0.16);
+  background: #fff;
+  box-shadow: 0 0 0 5px #d3e8f8;
   overflow: hidden;
 }
 .jira-bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 52.31px;
-  background: linear-gradient(180deg, #eaf3ff 0%, #d8e9fc 100%);
-  border-bottom: 1.5px solid #b8d0e8;
-  border-radius: 20px 20px 0 0;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 12px;
-  font-size: 19px;
+  height: 44px;
+  font-size: clamp(16px, 4.9vw, 19px);
   font-weight: 800;
   color: #1e3650;
+  white-space: nowrap;
 }
 .ui-ico-jira {
-  width: 34px;
-  height: 34px;
+  width: clamp(28px, 8.7vw, 34px);
+  height: clamp(28px, 8.7vw, 34px);
   object-fit: contain;
   flex: none;
   filter: drop-shadow(0 2px 2px rgba(30, 54, 80, 0.18));
@@ -1435,277 +1625,239 @@ img {
   font-weight: 700;
 }
 .jira-title {
-  position: absolute;
-  left: 18px;
-  top: 72px;
-  right: 18px;
-  font-size: 28px;
+  margin: 4px 0 0;
+  font-size: clamp(17px, 5.6vw, 22px);
   font-weight: 800;
-  line-height: 33px;
+  line-height: 1.22;
   color: #1e3650;
 }
-.jira-chip {
-  position: absolute;
-  left: 19px;
-  top: 154.5px;
-  min-width: 118px;
-  height: 32.47px;
-  padding: 0 10px;
-  border-radius: 12px;
-  border: 1.5px solid #b4cadb;
-  background: #dff2fc;
-  color: #215cc2;
-  font-size: 16px;
+.jira-label {
+  margin-top: clamp(8px, 2.6dvh, 22px);
+  font-size: 14px;
+  font-weight: 600;
+  color: #6b7f93;
+}
+.jira-status {
+  margin-top: 2px;
+  font-size: clamp(20px, 6.2vw, 24px);
   font-weight: 800;
-  line-height: 29px;
-  white-space: nowrap;
-  transition: background-color var(--dur-base) ease, color var(--dur-base) ease, border-color var(--dur-base) ease;
+  line-height: 1.2;
+  color: #263a51;
+  transition: color var(--dur-base) ease;
 }
-.jira-chip-review {
-  background: #edf3fd;
-  border-color: #c9d9ee;
+.jira-status-review {
+  color: #8a6a1f;
 }
-.jira-chip-done {
-  background: #ddf0e3;
-  border-color: #b5d5c2;
+.jira-status-done {
   color: #245a3d;
 }
-.jira-desc {
+/* the one button of the card, on its bottom edge: «Изменить статус», then «Заглушить звонок» */
+.jira-change,
+.jira-mute {
   position: absolute;
-  left: 19px;
-  top: 205.5px;
-  right: 19px;
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 20px;
-  color: #38596e;
-  white-space: pre-line;
-}
-.jira-line {
-  position: absolute;
-  left: 19px;
-  top: 273.2px;
-  width: 312px;
-  height: 0.9px;
-  background: #dce5e3;
-}
-.jira-label {
-  position: absolute;
-  left: 19px;
-  top: 288.5px;
-  font-size: 17px;
-  font-weight: 800;
-  color: #38596e;
-}
-.jira-action {
-  position: absolute;
-  left: 18px;
-  top: 357.6px;
-  width: 313px;
-  height: 51.41px;
-  border-radius: 16px;
-  border: 0;
-  background: #dbe4ed;
-  color: #52677b;
-  font: inherit;
-  font-size: 19px;
-  font-weight: 800;
-  cursor: not-allowed;
-}
-.jira-change {
-  top: 358.97px;
-  left: 18px;
-  width: 312px;
-  height: 50.51px;
-  border-radius: 14px;
-  background: #225aa5;
-  color: #fff;
-  font-size: 17px;
-  cursor: pointer;
-}
-.jira-menu {
-  position: absolute;
-  left: 18px;
-  top: 269.68px;
-  width: 312px;
-  padding: 15.14px 10px 18.8px;
-  border-radius: 15px;
-  border: 1.5px solid #bacdd7;
-  background: #ecf3f6;
-  display: flex;
-  flex-direction: column;
-  gap: 6.83px;
-}
-.jira-menu button {
-  height: 59.53px;
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  z-index: 2;
+  height: var(--jira-btn-h);
   border: 0;
   border-radius: 14px;
-  background: #fff6d8;
-  color: #233c53;
   font: inherit;
-  font-size: 17px;
+  font-size: clamp(15px, 4.4vw, 17px);
   font-weight: 800;
   cursor: pointer;
-  transition: transform var(--dur-press) var(--ease-out);
+  touch-action: manipulation;
+  transition: transform var(--dur-press) var(--ease-out), filter var(--dur-fast) ease;
 }
-.jira-menu button:active {
+.jira-change:active,
+.jira-mute:active {
   transform: scale(0.97);
 }
-.jira-menu .jira-ok {
-  background: #225aa5;
-  color: #fff;
+.jira-green {
+  background: #c9e9cf;
+  color: #1f6b4a;
 }
-.jira-confirm {
+.jira-mute {
+  overflow: hidden;
+  background: var(--amber);
+  color: var(--ink);
+}
+/* Mr. Mulyazh reaching for the bell: the picture itself is one of the two tap targets */
+.jira-bell {
   position: absolute;
-  left: 17px;
-  top: 279.6px;
-  width: 314px;
-  padding: 14.2px 12px 17px;
-  border-radius: 18px;
-  border: 1.5px solid #b5d5c2;
-  background: #e9f4ef;
+  right: 6px;
+  bottom: 76px;
+  z-index: 3;
+  width: clamp(128px, 47%, 186px);
+  aspect-ratio: 500 / 484;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  filter: drop-shadow(0 3px 3px rgba(30, 54, 80, 0.22));
 }
-.jira-confirm b {
+.jira-bell img {
   display: block;
-  font-size: 22px;
-  font-weight: 800;
-  line-height: 26px;
-  color: #245a3d;
-}
-.jira-confirm span {
-  display: block;
-  margin-top: 6.5px;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 18px;
-  color: #4c6477;
-}
-.jira-confirm button {
-  margin-top: 20.2px;
   width: 100%;
-  height: 46.9px;
+  height: 100%;
+  object-fit: contain;
+}
+/* «Изменить статус» opens the two statuses right in the button's place; «Готово» asks to confirm there too */
+.jira-menu {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.jira-menu button,
+.jira-confirm button {
+  height: var(--jira-btn-h);
   border: 0;
   border-radius: 14px;
-  background: #225aa5;
-  color: #fff;
+  background: #eef1f4;
+  color: #233c53;
   font: inherit;
-  font-size: 17px;
+  font-size: clamp(15px, 4.4vw, 17px);
   font-weight: 800;
   cursor: pointer;
+  touch-action: manipulation;
   transition: transform var(--dur-press) var(--ease-out);
 }
+.jira-menu button:active,
 .jira-confirm button:active {
   transform: scale(0.97);
 }
+.jira-menu .jira-ok,
+.jira-confirm-yes {
+  background: #225aa5 !important;
+  color: #fff !important;
+}
+.jira-confirm {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  z-index: 2;
+}
+.jira-confirm b {
+  display: block;
+  text-align: center;
+  font-size: clamp(14px, 4.1vw, 16px);
+  font-weight: 800;
+  line-height: 20px;
+  color: #245a3d;
+}
+.jira-confirm-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 6px;
+}
+.jira-confirm-no {
+  background: #eef1f4;
+  color: #415c71;
+}
+
+/* the invite windows: a row card, the front one lies on top, the back one shows its top-left corner */
 .invite {
   position: absolute;
-  height: 116.35px;
+  right: 26px;
+  height: 58px;
+}
+.invite-back {
+  rotate: 2.5deg;
 }
 .invite-box {
   position: absolute;
   inset: 0;
-  border-radius: 18px;
-  background: #fffdf4;
-  border: 2px solid #263a51;
-  box-shadow: 0 4px 0 rgba(38, 58, 81, 0.24);
-  overflow: hidden;
-}
-.invite-box::before {
-  display: none;
-}
-.invite-head {
-  height: 45.1px;
-  border-radius: 15px 15px 0 0;
-  border-bottom: 1.5px solid rgba(38, 58, 81, 0.16);
-  position: relative;
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 0 56px 0 10px;
+  gap: 10px;
+  padding: 0 52px 0 14px;
+  border-radius: 16px;
+  border: 1.5px solid #a9cfe9;
+  background: #fff9e8;
+  box-shadow: 0 4px 0 rgba(38, 58, 81, 0.18);
+  overflow: hidden;
+}
+.invite-tone {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 8px;
 }
 .invite-bell {
-  width: 28px;
-  height: 28px;
+  width: 36px;
+  height: 36px;
   object-fit: contain;
   flex: none;
+  margin-left: 4px;
 }
-.invite-head span {
-  position: static;
-  font-size: 15px;
-  font-weight: 800;
-  line-height: 19px;
-  color: #263a51;
+.invite-text {
+  min-width: 0;
 }
 .invite-title {
-  position: absolute;
-  left: 13px;
-  top: 51.3px;
-  right: 60px;
-  font-size: 20px;
+  font-size: clamp(15px, 4.6vw, 17px);
   font-weight: 800;
-  line-height: 23px;
+  line-height: 21px;
   color: #1e3650;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .invite-sub {
-  position: absolute;
-  left: 13px;
-  top: 81.97px;
-  right: 13px;
-  font-size: 14px;
+  margin-top: 1px;
+  font-size: 13px;
   font-weight: 700;
   line-height: 16px;
-  color: #38596e;
+  color: #6b7f93;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .invite-x {
   position: absolute;
-  right: 4px;
-  top: 1.8px;
-  width: 48px;
-  height: 43.29px;
+  right: 5px;
+  top: 7px;
+  width: 44px;
+  height: 44px;
   border: 0;
-  border-radius: 15px;
-  background: #edf3f5;
-  color: #39586b;
+  border-radius: 13px;
+  color: #a4b4c0;
   display: grid;
   place-items: center;
   cursor: pointer;
+  touch-action: manipulation;
   transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-fast) ease;
 }
 .invite-x-top {
   background: #215cc2;
   color: #fff;
+  box-shadow: 0 2px 0 rgba(20, 50, 100, 0.35);
 }
 .invite-x:active {
   transform: scale(0.9);
 }
 
-/* round 2: the 3×4 captcha */
+/* round 2: the 3×2 captcha */
 .cap-count {
-  margin: 5px 21px 0;
-  min-height: 38.78px;
-  border-radius: 12px;
-  border: 1.5px solid #b8d9be;
-  background: #dff1e2;
-  color: #245a3d;
-  font-size: 19px;
+  margin: clamp(8px, 1.9dvh, 16px) 22px 0;
+  font-size: clamp(18px, 5.6vw, 22px);
   font-weight: 800;
-  line-height: 22px;
-  padding: 7px 10px;
+  line-height: 26px;
+  color: #1f6b4a;
   white-space: nowrap;
-  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease;
+  transition: color var(--dur-fast) ease;
 }
 .cap-count-error {
-  background: #fadadd;
-  border-color: #da8793;
   color: #ae2335;
-  /* the longest line of the round: keeps the mockup's inner margin on a 390 px phone */
-  font-size: 18px;
+  font-size: clamp(16px, 5vw, 20px);
   letter-spacing: -0.2px;
 }
 /* the first block of a round sits closer to the role pill than to the header */
@@ -1714,69 +1866,62 @@ img {
 }
 .cap-ico {
   display: flex;
-  height: 46px;
+  flex: 1 1 auto;
+  min-height: 0;
   align-items: center;
   justify-content: center;
 }
-.cap-sticker {
+.cap-ico-img {
   display: block;
+  max-width: 100%;
+  max-height: 100%;
   object-fit: contain;
   filter: drop-shadow(0 2px 2px rgba(30, 54, 80, 0.16));
 }
 .cap-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 9.02px 8px;
+  gap: clamp(6px, 1.4dvh, 9px) 6px;
   padding: 0 22px;
-  margin-top: 13.5px;
+  margin-top: clamp(8px, 1.7dvh, 14px);
 }
 .cap-tile {
   position: relative;
-  height: 82px;
+  display: flex;
+  flex-direction: column;
+  height: clamp(96px, 14.7dvh, 124px);
+  padding: 6px 3px 5px;
   border-radius: 16px;
-  border: 2px solid #b5c6cb;
-  background: linear-gradient(180deg, #ffffff 0%, #fffbf0 100%);
-  box-shadow: 0 3px 0 #c7d5d9;
+  border: 1.5px solid #d9cdb4;
+  background: #fffdf4;
   font: inherit;
   color: #233c53;
   cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding-top: 7px;
-  transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+  touch-action: manipulation;
+  transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-fast) ease, border-color var(--dur-fast) ease;
 }
 .cap-tile:active {
-  transform: translateY(2px) scale(0.96);
-  box-shadow: 0 1px 0 #c7d5d9;
+  transform: translateY(1px) scale(0.96);
 }
 .cap-tile .cap-label {
-  position: absolute;
-  left: 3px;
-  right: 3px;
-  top: 56px;
-  font-size: 12.5px;
+  flex: none;
+  min-height: 2.4em;
+  font-size: clamp(10.5px, 3.35vw, 13px);
   font-weight: 800;
-  line-height: 15px;
-  text-align: center;
-  color: #233c53;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.2;
+  letter-spacing: -0.2px;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
 .cap-tile-on {
-  background: linear-gradient(180deg, #ffe78a 0%, #ffd059 100%);
-  border-color: #9e6b14;
-  box-shadow: 0 3px 0 #9e6b14;
-}
-.cap-tile-on:active {
-  box-shadow: 0 1px 0 #9e6b14;
+  background: #fbd65b;
+  border-color: #c98f1c;
 }
 /* the mockup's mark: a crisp green check badge inside the top-right corner of the chosen tile */
 .cap-tick {
   position: absolute;
-  right: 5px;
-  top: 5px;
+  right: 6px;
+  top: 6px;
   width: 20px;
   height: 20px;
   border-radius: 50%;
@@ -1787,79 +1932,113 @@ img {
   color: #245a3d;
   pointer-events: none;
 }
+/* Mr. Mulyazh's mustache sticker over the clients card: paper, a dashed edge, tilted — nothing like a chosen card */
+.cap-tile-sticker {
+  background: #fff6d8;
+  border: 2px dashed #e0a93a;
+}
+.cap-cover {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: 118%;
+  max-width: none;
+  transform: translate(-50%, -50%) rotate(-7deg);
+  object-fit: contain;
+  pointer-events: none;
+}
+.cap-cover-tag {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 3px 4px;
+  background: #ffd568;
+  color: #263a51;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 14px;
+  text-align: center;
+}
 .cap-action {
-  margin: 20.5px 0 0; /* the wrapper around it owns the side margins */
-
+  margin: clamp(10px, 2.2dvh, 18px) 0 0; /* the wrapper around it owns the side margins */
   border: 0;
   border-radius: 14px;
-  background: #225aa5;
-  color: #fff;
+  background: #e4e2dc;
+  color: #5d6b78;
   font-size: 17px;
 }
 .cap-action:disabled {
-  background: #d9e5e9;
-  color: #4c6477;
   opacity: 1;
 }
+.cap-action-ready {
+  background: #fbd65b;
+  color: #263a51;
+}
 
-/* round 3: the patch panel */
+/* round 3: the patch panel. The panel is 346 px wide in the mockup; everything in it takes its
+   share of the width, so the plugs, the contacts and the wires stay aligned on a 320 px phone. */
 .patch-scheme {
-  margin: 9.7px 22px 0;
-  border-radius: 14px;
-  border: 1.5px solid #beced8;
-  background: #e7eff4;
-  padding: 3.6px 9px 4.8px;
+  margin: 13px 22px 0;
+  padding: 12px 14px 13px;
+  border-radius: 16px;
+  background: #e1e6f5;
 }
 .patch-scheme > b {
   display: block;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 800;
-  line-height: 17px;
-  color: #466174;
+  line-height: 20px;
+  color: #2f3f6e;
 }
 .patch-pairs {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 1.8px 6px;
-  margin-top: 2.5px;
+  gap: 4px 8px;
+  margin-top: 7px;
 }
 .patch-pair {
-  height: 24.35px;
-  border-radius: 7px;
-  border: 1.5px solid #c3d5d8;
-  background: #f9fcfd;
-  color: #233c53;
-  font-size: 17px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 29px;
+  font-size: clamp(16px, 4.9vw, 19px);
   font-weight: 800;
-  line-height: 21px;
-  text-align: center;
+  color: #2f3f6e;
   white-space: nowrap;
-  transition: background-color var(--dur-base) ease, color var(--dur-base) ease, border-color var(--dur-base) ease;
+  transition: color var(--dur-base) ease;
+}
+/* the tick of a connected pair keeps its place (no jump when it appears) */
+.patch-pair svg {
+  flex: none;
+  opacity: 0;
+  transform: scale(0.8);
+  transition: opacity var(--dur-base) ease, transform var(--dur-base) var(--ease-out);
 }
 .patch-pair-on {
-  background: #d8eedf;
-  border-color: #8fc39c;
-  color: #245a3d;
+  color: #1f6b4a;
+}
+.patch-pair-on svg {
+  opacity: 1;
+  transform: scale(1);
 }
 .patch-panel {
   position: relative;
-  margin: 4.5px 22px 0;
+  margin: 12px 22px 0;
   height: calc(312.97px * var(--pk, 1));
   border-radius: 20px;
-  border: 2px solid #1e3144;
-  background: linear-gradient(180deg, #2d465e 0%, #213549 100%);
-  box-shadow: 0 4px 0 rgba(24, 40, 56, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  background: #dde5ee;
 }
 .patch-panel > b {
   position: absolute;
-  top: calc(7px * var(--pk, 1));
-  font-size: 13px;
-  font-weight: 800;
-  line-height: 17px;
-  color: #cfe4f5;
+  top: calc(5px * var(--pk, 1));
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 18px;
+  color: #2f3f6e;
 }
 .patch-head-ico {
   width: 18px;
@@ -1867,105 +2046,161 @@ img {
   object-fit: contain;
 }
 .patch-cables {
-  left: 11px;
+  left: 12px;
 }
 .patch-ports {
-  left: 226px;
+  left: calc(252 / 346 * 100%);
 }
 .patch-wires {
   position: absolute;
-  inset: 0;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: calc(312.97px * var(--pk, 1));
   pointer-events: none;
   overflow: visible;
 }
 .patch-cable,
 .patch-port {
   position: absolute;
+  border: 0;
   border-radius: 12px;
-  border: 2px solid #1a2c3d;
-  background: linear-gradient(180deg, #fffef8 0%, #f1f6f8 100%);
-  box-shadow: 0 3px 0 rgba(14, 24, 34, 0.45);
+  background: #fff;
+  box-shadow: 0 2px 0 #c5cfdd;
   font: inherit;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 800;
-  color: #1e3650;
+  color: #263a51;
   cursor: pointer;
-  transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+  touch-action: manipulation;
+  transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
 }
-.patch-cable:active,
-.patch-port:active {
-  transform: translateY(2px) scale(0.96);
+.patch-cable:active:not(:disabled),
+.patch-port:active:not(:disabled) {
+  transform: translateY(1px) scale(0.96);
+  box-shadow: 0 1px 0 #c5cfdd;
 }
 .patch-cable {
-  left: 12px;
-  width: 111px;
+  left: calc(12 / 346 * 100%);
+  width: calc(111 / 346 * 100%);
   height: calc(43.29px * var(--pk, 1));
   text-align: left;
-  padding: 0 0 0 9px;
+  padding: 0 0 0 12px;
 }
 .patch-dot {
   position: absolute;
-  right: 12px;
+  right: 13px;
   top: 50%;
-  width: 16px;
-  height: 16px;
-  margin-top: -8px;
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
   border-radius: 50%;
-  border: 2px solid #1e3144;
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.5);
 }
 .patch-port {
-  left: 223px;
-  width: 110px;
+  left: calc(223 / 346 * 100%);
+  width: calc(110 / 346 * 100%);
   height: calc(41.49px * var(--pk, 1));
   border-radius: 11px;
-  border-color: #162636;
-  background: linear-gradient(180deg, #f3fafc 0%, #dceaf0 100%);
-  font-size: 17px;
+  font-size: 18px;
   text-align: center;
-  padding: 0 22px 0 0;
+  padding: 0 26px 0 0;
 }
+/* the contact takes the colour of the wire in it */
 .patch-contact {
   position: absolute;
   right: 12px;
   top: 50%;
-  width: 16px;
-  height: 16px;
-  margin-top: -8px;
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
   border-radius: 50%;
-  border: 2px solid #1e3144;
-  background: #7c97ab;
+  background: #b9c4d3;
+  transition: background-color var(--dur-base) ease;
 }
 .patch-cable-on {
-  background: linear-gradient(180deg, #ffe78a 0%, #ffd059 100%);
-  box-shadow: 0 0 0 3px rgba(255, 214, 102, 0.45), 0 3px 0 rgba(14, 24, 34, 0.45);
+  background: #ffe075;
+  box-shadow: 0 2px 0 #d9a92f;
 }
 .patch-done {
-  background: linear-gradient(180deg, #e0f5e7 0%, #c6ebd3 100%);
+  background: #e0f5e7;
+  box-shadow: 0 2px 0 #a9d3b6;
+  color: #245a3d;
+}
+.patch-cable:disabled {
+  cursor: default;
+}
+.patch-port:disabled {
+  cursor: default;
 }
 .patch-wrong {
   animation: shakeX 420ms var(--ease-in-out);
   background: #fadadd;
-  border-color: #ae2335;
-}
-.patch-status {
-  margin: 7px 0 0 24px;
-  min-height: 19px;
-  font-size: 16px;
-  font-weight: 800;
-  line-height: 19px;
-  color: #233c53;
-  white-space: nowrap;
-}
-.patch-status-wrong {
+  box-shadow: 0 2px 0 #d99aa3;
   color: #8a4340;
+}
+/* A1 while the cutters are out: it is the target */
+.patch-port.anim-urgent {
+  background: #ffe075;
+  box-shadow: 0 0 0 3px rgba(255, 214, 102, 0.6), 0 2px 0 #d9a92f;
+}
+.patch-lock {
+  position: absolute;
+  left: -6px;
+  top: -6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #d8f0df;
+  border: 1.5px solid #4c865f;
+}
+/* Mr. Mulyazh with the cutters, over the API wire; he is not a tap target */
+.patch-mulyazh {
+  position: absolute;
+  left: 20%;
+  top: 4%;
+  z-index: 3;
+  width: clamp(112px, 38%, 150px);
+  aspect-ratio: 499 / 500;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 3px rgba(30, 54, 80, 0.22));
+}
+.patch-mulyazh img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform-origin: 72% 82%;
+}
+.patch-latch {
+  position: absolute;
+  left: calc(146 / 346 * 100%);
+  z-index: 4;
+  width: calc(187 / 346 * 100%);
+  border: 0;
+  border-radius: 12px;
+  background: var(--amber);
+  box-shadow: 0 2px 0 #d9a92f;
+  color: var(--ink);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  overflow: hidden;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.patch-latch:active {
+  transform: scale(0.96);
 }
 .patch-action {
   margin: 12px 0 0;
-  border: 2px solid #b5c7ce;
+  border: 0;
   border-radius: 16px;
-  background: #dfe8eb;
-  color: #4c6477;
+  background: #e4e2dc;
+  color: #5d6b78;
   font-size: 17px;
   gap: 8px;
 }
@@ -1975,22 +2210,17 @@ img {
   object-fit: contain;
 }
 .patch-action:disabled {
-  opacity: 0.72;
+  opacity: 1;
 }
 .patch-action:disabled .patch-btn-ico {
   filter: grayscale(0.75);
 }
 .patch-action-ready {
-  background: linear-gradient(180deg, #ffe075 0%, #f5b935 100%);
-  border-color: #9e6b14;
-  box-shadow: 0 3px 0 #9e6b14;
-  color: #233c53;
+  background: #fbd65b;
+  color: #263a51;
 }
-.patch-action-go {
-  background: linear-gradient(180deg, #329e65 0%, #247a4d 100%);
-  border-color: #185535;
-  box-shadow: 0 3px 0 #185535;
-  color: #fff;
+.patch-action-ready .patch-btn-ico {
+  filter: none;
 }
 
 /* short phones (iPhone SE and the like): the same screens with a little less air */
@@ -2025,17 +2255,13 @@ img {
   .rt {
     margin-top: 6px;
   }
-  /* the mini-game starts right under the header, as in the mockups, and the free space goes to
-     the bottom; on a short screen the spacer yields and the body itself scrolls (never the page,
-     so the timer stays in view) */
+  /* the mini-game starts right under the header, as in the mockups; the free room of a tall phone
+     goes to Skippy's hint, which sits at the bottom of the screen (margin-top: auto). On a short
+     screen the spacer yields and the body itself scrolls (never the page, so the timer stays in view) */
   .p-body-round::before {
     content: "";
     flex: 0 999 8px;
     height: 8px;
-  }
-  .p-body-round::after {
-    content: "";
-    flex: 1 1 0;
   }
   @supports (height: 100dvh) {
     .phone-round {
@@ -2048,6 +2274,8 @@ img {
       flex: 1 1 auto;
       min-height: 0;
       overflow-y: auto;
+      /* a classic scrollbar (desktop engines) must not take 15 px from a screen that is full already */
+      scrollbar-width: none;
       overscroll-behavior: contain;
     }
     .p-body-round > * {
@@ -2058,7 +2286,7 @@ img {
     margin-top: 8px;
     min-height: 28px;
     padding: 4px 10px;
-    font-size: 13px;
+    font-size: clamp(11.5px, 3.6vw, 13px);
     line-height: 17px;
   }
   .p-illus {
@@ -2125,63 +2353,67 @@ img {
     bottom: 5px;
   }
 
-  /* round 1: the Jira card is shorter, the description is the first thing to go */
-  .jira {
-    height: 396px;
+  /* before a round: less air, and on a very short phone the page itself still never scrolls */
+  .p-start {
+    padding: 10px 22px calc(10px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
-  .jira-desc {
-    display: none;
+  .p-start-skippy-card {
+    margin: clamp(8px, 1.8dvh, 14px) 0;
   }
-  .jira-line {
-    top: 232px;
-  }
-  .jira-label {
-    top: 246px;
-  }
-  .jira-action,
-  .jira-change {
-    top: 298px;
-  }
-  .jira-menu {
-    top: 212px;
-  }
-  .jira-confirm {
-    top: 226px;
+  .p-passed {
+    min-height: 46px;
   }
 
-  /* round 2: 62 px tiles instead of 80 */
+  /* round 1: the card keeps the windows' place and gives up the air above the status */
+  .jira {
+    margin-top: 10px;
+  }
+  .invite {
+    right: 16px;
+  }
+  .invite-box {
+    gap: 8px;
+    /* the 44 px cross sits 5 px from the edge: a long title must end in an ellipsis before it */
+    padding-right: 54px;
+  }
+  .invite-bell {
+    width: 32px;
+    height: 32px;
+  }
+  .jira-label {
+    margin-top: 10px;
+    font-size: 13px;
+  }
+  .jira-bell {
+    bottom: 70px;
+  }
+  .jira {
+    --jira-btn-h: 46px;
+  }
+
+  /* round 2: tiles from 96 px (a 320 × 568 phone) to 138 px (390 × 844), with the screen's height */
   .cap-count {
-    min-height: 31px;
-    margin-top: 5px;
-    padding: 5px 10px;
-    font-size: 17px;
-    line-height: 20px;
+    margin-top: 8px;
+    font-size: 18px;
+    line-height: 22px;
   }
   .cap-count-error {
     font-size: 16px;
   }
   .cap-grid {
     margin-top: 8px;
-    gap: 6px;
+    gap: clamp(6px, 1.1dvh, 9px);
   }
   .cap-tile {
-    height: 64px;
-    padding-top: 3px;
-    border-radius: 13px;
-  }
-  .cap-ico {
-    height: 38px;
-  }
-  .cap-tile .cap-label {
-    top: 43px;
-    font-size: 11.5px;
-    line-height: 14px;
+    height: clamp(96px, 16.4dvh, 164px);
   }
   .cap-tick {
     right: 4px;
     top: 4px;
-    width: 17px;
-    height: 17px;
+    width: 18px;
+    height: 18px;
   }
   .cap-action {
     min-height: 46px;
@@ -2190,32 +2422,34 @@ img {
 
   /* round 3: the scheme loses its caption, the panel is flatter (--pk comes from the component) */
   .patch-scheme {
-    margin-top: 7px;
+    margin-top: 9px;
+    padding: 9px 12px 10px;
   }
   .patch-scheme > b {
-    display: none;
+    font-size: 14px;
+    line-height: 17px;
   }
   .patch-pairs {
-    margin-top: 0;
+    margin-top: 5px;
+    gap: 3px 8px;
   }
   .patch-pair {
-    height: 20px;
-    font-size: 15px;
-    line-height: 17px;
+    height: 24px;
+    font-size: 16px;
+  }
+  .patch-panel {
+    margin-top: 9px;
   }
   .patch-panel > b {
     font-size: 12px;
-    line-height: 13px;
+    line-height: 14px;
   }
   .patch-cable,
   .patch-port {
     font-size: 14px;
   }
-  .patch-status {
-    min-height: 17px;
-    margin-top: 6px;
+  .patch-latch {
     font-size: 14px;
-    line-height: 17px;
   }
   .patch-action {
     min-height: 46px;
@@ -2223,6 +2457,67 @@ img {
   }
 
 
+}
+
+/* The smallest phones (an iPhone SE, 320 × 568): the last air goes, every control stays on screen. */
+@media (max-height: 640px) {
+  /* the lobby pictures give up 48 px, so «Ты в игре!» and «Следи за ТВ» close without a scroll */
+  .p-illus {
+    margin-top: 14px;
+    height: 210px;
+  }
+  .p-figure {
+    top: 8px;
+    height: 196px;
+    width: 153px;
+  }
+  .jira {
+    margin-top: 8px;
+  }
+  .cap-count {
+    margin-top: 6px;
+  }
+  .cap-grid {
+    margin-top: 6px;
+  }
+  .cap-action,
+  .p-passed {
+    margin-top: 8px;
+  }
+  .patch-scheme {
+    margin-top: 7px;
+    padding: 7px 10px 8px;
+  }
+  .patch-scheme > b {
+    display: none;
+  }
+  .patch-sub {
+    display: none;
+  }
+  .patch-pairs {
+    margin-top: 0;
+  }
+  .patch-pair {
+    height: 19px;
+    font-size: 15px;
+  }
+  .patch-panel {
+    margin-top: 7px;
+  }
+  .rt {
+    margin-top: 4px;
+  }
+  .patch-action {
+    margin-top: 6px;
+  }
+  /* the four shouts of an eliminated player close without a scroll on a 568 px phone */
+  .shout-list {
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .shout-btn {
+    min-height: 46px;
+  }
 }
 
 /* Stagger helpers: 40–60ms steps so groups never enter all at once */
@@ -2266,7 +2561,10 @@ img {
   .anim-shout,
   .anim-catch,
   .anim-tray,
-  .anim-blink {
+  .anim-blink,
+  .anim-ring,
+  /* a wrong status, pair or port refuses by its text and colour, not by shaking the card */
+  .anim-shake {
     animation: none;
   }
   .anim-shout {

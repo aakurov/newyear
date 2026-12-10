@@ -27,6 +27,7 @@ export default function HostControls({ state, muted, onToggleMute, showPhase = t
   }, [resetArmed]);
 
   const lost = state.players.filter((p) => !p.isBot && !p.connected);
+  const trapped = state.players.filter((p) => state.trappedIds.includes(p.playerId));
   const active = Object.values(state.playerStatuses);
   const done = active.filter((s) => s === "done").length;
   const bots = state.players.filter((p) => p.isBot).length;
@@ -128,20 +129,34 @@ export default function HostControls({ state, muted, onToggleMute, showPhase = t
         </section>
       )}
 
-      {phase === "route" && (
+      {(phase === "route" || phase === "brief" || phase === "rules") && (
         <section className="ctl-card">
-          <h3>Маршрут</h3>
-          <p className="ctl-note">Правила появятся на телефонах через несколько секунд.</p>
-          <button type="button" className="btn ctl-btn" onClick={() => socket.emit("host:nextStep")}>
-            Показать правила сейчас
-          </button>
-        </section>
-      )}
-
-      {phase === "rules" && (
-        <section className="ctl-card">
-          <h3>Правила на телефонах</h3>
-          <p className="ctl-note">Старт через <b>{clock(state.timerLeft)}</b></p>
+          <h3>{phase === "route" ? "Маршрут" : phase === "brief" ? "Завязка на телефонах" : "Правила на телефонах"}</h3>
+          {trapped.length > 0 && (
+            <p className="ctl-note">
+              В ловушке: <b>{joinNames(trapped)}</b>
+            </p>
+          )}
+          <p className="ctl-note">
+            {phase === "route"
+              ? "Через несколько секунд на телефонах появится завязка «Что сделал Муляж»."
+              : phase === "brief"
+                ? (
+                    <>
+                      Что сделал Муляж · <b>{clock(state.timerLeft)}</b>
+                    </>
+                  )
+                : (
+                    <>
+                      Старт через <b>{clock(state.timerLeft)}</b>
+                    </>
+                  )}
+          </p>
+          <div className="ctl-row">
+            <button type="button" className="btn ctl-btn" onClick={() => socket.emit("host:nextStep")}>
+              {phase === "route" ? "К завязке" : phase === "brief" ? "Показать правила сейчас" : "Начать раунд сейчас"}
+            </button>
+          </div>
         </section>
       )}
 

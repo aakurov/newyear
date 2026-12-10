@@ -67,7 +67,8 @@ const warm = (urls: string[], seen: Set<string>) => {
   }
 };
 
-const sceneKey = (s: GameState) => `${s.phase === "rules" ? "route" : s.phase}:${s.currentRound ?? ""}`;
+/** The route board is one scene for its three beats: the route, «Что сделал Муляж», the rules. */
+const sceneKey = (s: GameState) => `${s.phase === "rules" || s.phase === "brief" ? "route" : s.phase}:${s.currentRound ?? ""}`;
 
 export default function HostScreen() {
   const { state } = useGameState();
@@ -146,8 +147,8 @@ export default function HostScreen() {
   const muted = state?.hostMuted ?? false;
   useEffect(() => setSfxMuted(muted), [muted]);
   const music = useRef<HTMLAudioElement>(null);
-  const musicEnabled = Boolean(state) && !muted;
   const [musicBlocked, setMusicBlocked] = useState(false);
+  const musicEnabled = Boolean(state) && !muted;
   const musicSource = !phase || phase === "lobby" ? "/assets/audio/lobby.mp3" : "/assets/audio/competition.mp3";
   const startMusic = useCallback(() => {
     const audio = music.current;
@@ -195,6 +196,7 @@ export default function HostScreen() {
         sfxSuccess();
         sfxChime();
       } else if (now.phase === "route") sfxWhoosh();
+      else if (now.phase === "brief") sfxPop();
       else if (now.phase === "round") sfxPop();
       else if (now.phase === "lobby") sfxChime();
     }
@@ -216,7 +218,8 @@ export default function HostScreen() {
       const s = lastState.current;
       if (!s) return;
       const key = e.key.toLowerCase();
-      if (e.code === "Space" && (s.phase === "intro" || s.phase === "route" || s.phase === "outcome" || s.phase === "results" || s.phase === "finale")) {
+      // «Дальше» on the remote: the next beat (route → briefing → rules → round)
+      if (e.code === "Space" && (s.phase === "intro" || s.phase === "route" || s.phase === "brief" || s.phase === "rules" || s.phase === "outcome" || s.phase === "results" || s.phase === "finale")) {
         e.preventDefault();
         next();
       } else if ((key === "p" || key === "з") && s.phase === "round") {
@@ -254,7 +257,7 @@ export default function HostScreen() {
               <LobbyScene state={shown} qrDataUrl={qr?.dataUrl ?? ""} joinUrl={qr?.url ?? state.joinUrl} onStart={() => socket.emit("host:startGame")} />
             )}
             {shownPhase === "intro" && <IntroScene state={shown} onNext={next} />}
-            {(shownPhase === "route" || shownPhase === "rules") && <RouteScene state={shown} onNext={next} />}
+            {(shownPhase === "route" || shownPhase === "brief" || shownPhase === "rules") && <RouteScene state={shown} onNext={next} />}
             {shownPhase === "round" && <RoundScene state={shown} />}
             {shownPhase === "outcome" && <OutcomeScene state={shown} onNext={next} />}
             {shownPhase === "results" && <ResultsScene state={shown} onNext={next} />}
@@ -263,12 +266,13 @@ export default function HostScreen() {
           </div>
         )}
         {/* a colleague's phone dropped off the Wi-Fi: tell the hall while the timer runs.
-            Under the timer, as wide as the name: two patronymics must not be cut to «…». */}
+            Right under the timer chip (its lower edge is at 121), as wide as the name: two
+            patronymics must not be cut to «…». */}
         {state && lost.length > 0 && state.phase === "round" && (() => {
           const lostText = lost.length === 1 ? `${lost[0].shortName} не на связи` : `${lost.length} ${lost.length < 5 ? "игрока" : "игроков"} не на связи`;
           const lostW = Math.min(390, Math.round(lostText.length * 0.62 * 17) + 56);
           return (
-            <Panel x={1238 - lostW} y={100} w={lostW} h={44} r={14} bg="#FDE6DC" border="#80505B" className="anim-pop" style={{ zIndex: 65 }}>
+            <Panel x={1238 - lostW} y={128} w={lostW} h={44} r={14} bg="#FDE6DC" border="#80505B" className="anim-pop" style={{ zIndex: 65 }}>
               <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", gap: 8, padding: "0 12px", whiteSpace: "nowrap" }}>
                 <AlertIcon size={22} />
                 <div className="anim-blink" style={{ minWidth: 0, fontSize: 17, fontWeight: 800, color: "#933E43", overflow: "hidden", textOverflow: "ellipsis" }}>

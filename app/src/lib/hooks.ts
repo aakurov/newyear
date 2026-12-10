@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /** A CSS media query as state (false while rendering outside the browser). */
 export function useMediaQuery(query: string): boolean {
@@ -41,4 +41,43 @@ export function usePreload(urls: string[]) {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
+}
+
+/**
+ * One of Mr. Mulyazh's short reaction windows (2.6 s). It runs on the phone's own frames and stands
+ * still while the host pauses the game, like the round timer. Returns the ref of the bar whose
+ * `scaleX` shows how much of the window is left. A stalled frame costs at most 250 ms of it.
+ */
+export function useReactionWindow(active: boolean, paused: boolean, ms: number, onExpire: () => void) {
+  const bar = useRef<HTMLSpanElement | null>(null);
+  const expire = useRef(onExpire);
+  expire.current = onExpire;
+  const pausedNow = useRef(paused);
+  pausedNow.current = paused;
+
+  useEffect(() => {
+    if (!active) return;
+    let left = ms;
+    let last = performance.now();
+    let raf = 0;
+    const paint = () => {
+      if (bar.current) bar.current.style.transform = `scaleX(${Math.max(0, left / ms)})`;
+    };
+    const loop = (now: number) => {
+      const dt = Math.min(250, Math.max(0, now - last));
+      last = now;
+      if (!pausedNow.current) left -= dt;
+      paint();
+      if (left <= 0) {
+        expire.current();
+        return;
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    paint();
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [active, ms]);
+
+  return bar;
 }

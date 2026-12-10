@@ -5,7 +5,8 @@ import { CheckIcon } from "../../components/icons";
 /** Band colours of the phone screens in the mockup. */
 export const HEADS = {
   lobby: { bg: "#E8F4E1", line: "#97C887", dot: "#235E46" },
-  round: ["#DFF2FC|#8AC3E9", "#E0F0E3|#E0F0E3", "#E2F0FC|#E2F0FC", "#F9E9CF|#F9E9CF"],
+  /** Round 4 plays inside a mail app: paper background, a green line on top (`.p-head-mail`). */
+  round: ["#DFF2FC|#8AC3E9", "#DFF0E1|#8FCF9F", "#E2E6F7|#A9B4E8", "#DFF0E1|#8FCF9F"],
   done: { bg: "#E0F4E5", line: "#7ABF94", dot: "#266044" },
   fail: { bg: "#FFE8DA", line: "#FFE8DA", dot: "#8B453F" },
   win: { bg: "#E8F5D8", line: "#E8F5D8", dot: "#266548" }
@@ -19,6 +20,7 @@ export function PhoneHead({
   titleStyle,
   right,
   rightStyle,
+  className,
   children
 }: {
   bg: string;
@@ -28,10 +30,11 @@ export function PhoneHead({
   titleStyle?: CSSProperties;
   right?: ReactNode;
   rightStyle?: CSSProperties;
+  className?: string;
   children?: ReactNode;
 }) {
   return (
-    <header className="p-head" style={{ background: bg }}>
+    <header className={`p-head${className ? ` ${className}` : ""}`} style={{ background: bg }}>
       <div className="p-head-row">
         {dot && <span className="p-dot" style={{ background: dot }} />}
         <span className="p-head-title" style={titleStyle}>
@@ -49,19 +52,34 @@ export function PhoneHead({
   );
 }
 
-/** Round header: «Раунд N из 4» on the left, the countdown on the right (red for the last five seconds). */
+/** Ink of each round header: the round number, then the countdown (red for the last five seconds). */
+const ROUND_INK = ["#1E3650|#215CC2", "#1F6B4A|#1F6B4A", "#2F3F6E|#3B4C96", "#233C53|#1F6B4A"];
+
+/** Round header: «Раунд N из 4» on the left, the countdown on the right. Round 4 is the mockup's mail app «ФГИС ТП / Исходящие». */
 export function RoundHead({ round, left, paused }: { round: number; left: number; paused: boolean }) {
   const [bg, line] = HEADS.round[round - 1].split("|");
+  const [titleInk, timerInk] = ROUND_INK[round - 1].split("|");
   const urgent = !paused && left <= 5 && left > 0;
   const secs = Math.max(0, left);
+  const mail = round === 4;
   return (
     <PhoneHead
-      bg={bg}
-      line={line}
-      title={`Раунд ${round} из 4`}
-      titleStyle={{ fontSize: round === 1 ? 17 : 16, fontWeight: 800, color: round === 1 ? "#1E3650" : "#233C53" }}
+      className={mail ? "p-head-mail" : undefined}
+      bg={mail ? "#FFFBEC" : bg}
+      line={mail ? undefined : line}
+      title={
+        mail ? (
+          <>
+            <b>ФГИС ТП</b> <i>/</i> Исходящие
+          </>
+        ) : (
+          `Раунд ${round} из 4`
+        )
+      }
+      // the mail title gives a little on the narrowest phones instead of ending in an ellipsis
+      titleStyle={{ fontSize: mail ? "clamp(13.5px, 4.1vw, 16px)" : round === 1 ? 17 : 16, fontWeight: mail ? 600 : 800, color: titleInk }}
       right={<span className={urgent ? "anim-urgent" : undefined}>{paused ? "пауза" : `${String(Math.floor(secs / 60)).padStart(2, "0")}:${String(secs % 60).padStart(2, "0")}`}</span>}
-      rightStyle={{ fontSize: round === 1 ? 33 : 32, fontWeight: 800, color: paused ? "#466174" : urgent ? "#AE2335" : round === 1 ? "#215CC2" : "#225AA5", display: "inline-block" }}
+      rightStyle={{ fontSize: mail ? 27 : round === 1 ? 33 : 32, fontWeight: 800, color: paused ? "#466174" : urgent ? "#AE2335" : timerInk, display: "inline-block" }}
     />
   );
 }

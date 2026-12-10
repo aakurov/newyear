@@ -1,13 +1,24 @@
 import type { GameState, RoundId } from "../../../shared/types";
-import { ROUND_IDS, ROUNDS, clock } from "../../../shared/roster";
+import { ROUND_IDS, ROUNDS, clock, joinNames } from "../../../shared/roster";
+import { ROUNDS_BRIEF } from "../../../shared/games";
 import { Backdrop, Btn, Fit, INK, Panel, Txt } from "../../components/ui";
 import { TickIcon } from "../../components/icons";
 
 const GO_LABEL: Record<RoundId, string> = { 1: "К созвонам", 2: "К капче", 3: "К серверной", 4: "К замечаниям" };
 
-/** «Четыре ловушки до актов» — the route board shown before every round; the next trap is marked. */
+/**
+ * «Четыре ловушки до актов» — the route board before every round. It stays on the TV through the
+ * three beats the phones get (the route itself, «Что сделал Муляж», the rules with the countdown),
+ * and names the round's context and who is in the trap from the start.
+ */
 export default function RouteScene({ state, onNext }: { state: GameState; onNext: () => void }) {
   const current = state.currentRound ?? 1;
+  const brief = ROUNDS_BRIEF[current];
+  const trapped = state.players.filter((p) => state.trappedIds.includes(p.playerId));
+  // the portraits of the trapped colleagues, the second one partly over the first
+  const facesW = trapped.length ? 44 + 34 * (trapped.length - 1) : 0;
+  const facesX = 8;
+  const trapTextX = facesX + facesW + (trapped.length ? 12 : 0);
 
   return (
     <div className="anim-scene" style={{ position: "absolute", inset: 0 }}>
@@ -72,16 +83,46 @@ export default function RouteScene({ state, onNext }: { state: GameState; onNext
         );
       })}
 
-      {state.phase === "rules" ? (
-        <Panel x={48} y={606} w={395} h={57} r={14} bg="#FFF9EA" border="#E6C77E" className="anim-pop">
+      {/* what the phones are showing, beat by beat; «Дальше» brings the next beat */}
+      {state.phase === "brief" ? (
+        <Panel key="brief" x={48} y={606} w={395} h={57} r={14} bg="#FFF9EA" border="#E6C77E" className="anim-pop">
           <Txt x={17} y={15} w={361} size={22} style={{ fontVariantNumeric: "tabular-nums" }}>
-            Правила на телефонах · {clock(state.timerLeft)}
+            {`Завязка на телефонах · ${clock(state.timerLeft)}`}
+          </Txt>
+        </Panel>
+      ) : state.phase === "rules" ? (
+        <Panel key="rules" x={48} y={606} w={395} h={57} r={14} bg="#FFF9EA" border="#E6C77E" className="anim-pop">
+          <Txt x={17} y={15} w={361} size={22} style={{ fontVariantNumeric: "tabular-nums" }}>
+            {`Правила на телефонах · ${clock(state.timerLeft)}`}
           </Txt>
         </Panel>
       ) : (
         <Btn x={48} y={606} w={224} h={57} r={12} bg="#FFD568" size={16} onClick={onNext} className="anim-rise" style={{ animationDelay: "380ms" }}>
           {GO_LABEL[current]}
         </Btn>
+      )}
+
+      {/* the round's context and whom Mr. Mulyazh trapped, for the whole hall to see before the round */}
+      {(trapped.length > 0 || state.phase !== "route") && (
+        <Panel x={459} y={606} w={545} h={57} r={14} bg="#FFF3EA" border="#E2ADA0" className="anim-pop" style={{ animationDelay: "420ms" }}>
+          {trapped.map((p, i) => (
+            <img
+              key={p.playerId}
+              src={p.portraitUrl}
+              alt=""
+              draggable={false}
+              style={{ position: "absolute", left: facesX + 34 * i, top: 6.5, width: 44, height: 44, borderRadius: "50%", border: "2px solid #E2ADA0", background: "#FFFEF7" }}
+            />
+          ))}
+          {trapped.length > 0 && (
+            <Txt x={trapTextX} y={5} size={20} color={INK.danger}>
+              {`В ловушке: ${joinNames(trapped)}`}
+            </Txt>
+          )}
+          <Txt x={trapTextX} y={30} w={545 - trapTextX - 14} size={17} weight={700} color={INK.sub} style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            {brief.title}
+          </Txt>
+        </Panel>
       )}
     </div>
   );

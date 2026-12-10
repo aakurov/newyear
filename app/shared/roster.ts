@@ -82,25 +82,26 @@ export const CHARACTERS: CharacterDef[] = [
   { id: "maks", name: "Макс Покатайкин", shortName: "Макс", accName: "Макса", female: false, portraitUrl: `${PORTRAITS}/maks.webp`, photoUrl: "/assets/photos/maks_pokataikin.jpg" }
 ];
 
-/** The four traps on the way to the acts (order = round order). */
+/** The four traps on the way to the acts (order = round order). Game copy is written with «е» instead of «ё». */
 export const ROUNDS: Record<RoundId, RoundMeta> = {
   1: {
     id: 1,
     title: "Завал созвонов",
     short: "Созвоны",
     durationSec: 30,
-    phoneTitle: "Закрой задачу",
-    skippyStart: "Муляж завалил команду созвонами! Закройте окна и задачу в Jira.",
-    skippyMid: "Муляж шлет новые приглашения! Освободите задачу и нажмите «Готово»."
+    phoneTitle: "Завал созвонов",
+    skippyStart: "Муляж завалил команду созвонами и готовит звонок! Закройте окна, заглушите звонок и переведите задачу в «Готово».",
+    skippyMid: "Муляж зовет всех на встречу! Кто заглушит звонок за 2,6 секунды, тот закроет задачу."
   },
   2: {
     id: 2,
-    title: "Проверка на нейросеть",
+    // the same name on the TV and on the phone: since sheet 12 the round is the captcha of ФГИС ТП
+    title: "Капча ФГИС ТП",
     short: "Капча",
     durationSec: 28,
     phoneTitle: "Капча ФГИС ТП",
-    skippyStart: "Муляж записал коллег в боты! Найдите подпорку, лекарство и знак заверения.",
-    skippyMid: "Муляж ждет промаха. Найдите три предмета по подсказкам."
+    skippyStart: "Муляж сломал вход в систему! Найдите два предмета, на которых держится прод ФГИС ТП.",
+    skippyMid: "Муляж заклеил заказчиков наклейкой с усами! Снимите ее и проверьте два ответа."
   },
   3: {
     id: 3,
@@ -108,15 +109,15 @@ export const ROUNDS: Record<RoundId, RoundMeta> = {
     short: "Серверная",
     durationSec: 32,
     phoneTitle: "Подключи серверы",
-    skippyStart: "Муляж сломал серверы! Сверьтесь со схемой, подключите кабели и подайте питание.",
-    skippyMid: "Лишние порты мешают! Подключите кабели по схеме, подайте питание и запускайте прод."
+    skippyStart: "Муляж отключил серверы! Подключите кабели по схеме — и не дайте ему перекусить кабель API.",
+    skippyMid: "Муляж занес кусачки! Защелкните порт A1 за 2,6 секунды, чтобы спасти кабель API."
   },
   4: {
     id: 4,
     title: "Перехват замечаний",
     short: "Замечания",
     durationSec: 30,
-    phoneTitle: "Перехвати замечания",
+    phoneTitle: "Перехват замечаний",
     skippyStart: "Муляж несет замечания заказчикам! Нажимайте на него, пока он бежит к лотку.",
     skippyMid: "После каждого перехвата Муляж ускоряется. Заберите все три замечания!"
   }

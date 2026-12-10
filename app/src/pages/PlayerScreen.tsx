@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { CharacterId, GameState, PlayerState, RoundId } from "../../shared/types";
 import { CHARACTERS, ROUNDS, joinNames } from "../../shared/roster";
+import { JIRA_TASK_KEY } from "../../shared/games";
 import { reviveSocket, socket, useGameState } from "../lib/socket";
 import { sfxPop, unlockAudio } from "../lib/sfx";
 import { ConnectionScreen, HEADS, Illus, PauseOverlay, PhoneHead, RolePill, RoundHead } from "./play/PhoneUi";
@@ -9,7 +10,7 @@ import Round1Jira from "./play/Round1Jira";
 import Round2Captcha from "./play/Round2Captcha";
 import Round3Patch from "./play/Round3Patch";
 import Round4Intercept from "./play/Round4Intercept";
-import RoundRules from "./play/RoundRules";
+import RoundStart from "./play/RoundStart";
 
 const ID_KEY = "fgis_tp_player_id";
 const CHAR_KEY = "fgis_tp_character_id";
@@ -26,7 +27,7 @@ function getOrCreatePlayerId(): string {
 type JoinReply = { ok: boolean; error?: string; spectator?: boolean };
 
 /** What the colleagues outside the trap have to do, round by round. */
-const RESCUE: Record<RoundId, string> = { 1: "закрой ФГИС-42", 2: "пройди капчу", 3: "подключи серверы", 4: "перехвати замечания" };
+const RESCUE: Record<RoundId, string> = { 1: `закрой ${JIRA_TASK_KEY}`, 2: "пройди капчу", 3: "подключи серверы", 4: "перехвати замечания" };
 
 /**
  * The task is closed once per round. If the phone had no signal at that moment, the result is
@@ -74,15 +75,7 @@ function RoundScreen({ state, me, playerId, win }: { state: GameState; me: Playe
       <RoundHead round={round} left={state.timerLeft} paused={state.paused} />
       <div className="p-body p-body-round" style={{ paddingTop: 0, paddingBottom: 6 }}>
         <RolePill trapped={trapped} text={pill} />
-        {round === 1 && (
-          <>
-            <h1 className="p-title rt">Закрой задачу</h1>
-            <p className="p-sub" style={{ marginTop: 1.4, padding: "0 21px", fontSize: 17, lineHeight: "20px", color: "#38596E" }}>
-              Убери созвоны и нажми «Готово».
-            </p>
-            <Round1Jira state={state} onWin={() => win()} />
-          </>
-        )}
+        {round === 1 && <Round1Jira state={state} onWin={() => win()} />}
         {round === 2 && <Round2Captcha state={state} onWin={() => win()} />}
         {round === 3 && <Round3Patch state={state} onWin={() => win()} />}
         {round === 4 && <Round4Intercept state={state} onResolve={win} />}
@@ -183,7 +176,7 @@ export default function PlayerScreen() {
   else if (!me) screen = isLobby ? <CharacterPicker state={state} selected={selected} joining={joining} error={joinError} onSelect={setSelected} onJoin={() => selected && join(selected)} /> : <SpectatorScreen state={state} />;
   else if (phase === "lobby") screen = <ReadyScreen me={me} count={state.players.length} leaving={leaving} onLeave={leave} />;
   else if (phase === "intro" || phase === "route") screen = <FollowTvScreen state={state} />;
-  else if (phase === "rules") screen = me.alive ? <RoundRules state={state} /> : <EliminatedScreen state={state} me={me} />;
+  else if (phase === "brief" || phase === "rules") screen = me.alive ? <RoundStart state={state} /> : <EliminatedScreen state={state} me={me} />;
   else if (phase === "round") {
     if (!me.alive) screen = <EliminatedScreen state={state} me={me} />;
     else if (roundStatus === "playing") screen = <RoundScreen key={state.puzzleSeed} state={state} me={me} playerId={playerId} win={win} />;
@@ -200,7 +193,8 @@ export default function PlayerScreen() {
   return (
     <>
       <div className={`phone${inRound ? " phone-round" : ""}${state?.paused && inRound ? " is-paused" : ""}`}>
-        <div key={state ? `${state.phase}:${state.currentRound ?? ""}:${state.puzzleSeed}` : "boot"} className="anim-scene" style={{ display: "flex", flexDirection: "column", flex: 1 }}>
+        {/* the briefing and the rules are one scene on the phone: «К правилам» and the server's switch swap the blocks in place */}
+        <div key={state ? `${state.phase === "brief" ? "rules" : state.phase}:${state.currentRound ?? ""}:${state.puzzleSeed}` : "boot"} className="anim-scene" style={{ display: "flex", flexDirection: "column", flex: 1 }}>
           {screen}
         </div>
       </div>

@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import type { CaptchaIcon } from "../../shared/games";
 
 /* Pictograms exported from the FigCraft mockup as vector paths (no emoji, no icon font). */
 
@@ -12,88 +11,6 @@ function Svg({ vb, w, children, style }: { vb: string; w: number; children: Reac
       {children}
     </svg>
   );
-}
-
-/** The twelve captcha tiles of the mockup, drawn at any size. */
-export function Glyph({ icon, size = 26 }: { icon: CaptchaIcon; size?: number }) {
-  switch (icon) {
-    case "crutch":
-      return (
-        <Svg vb="0 0 16 25" w={(size * 16) / 25}>
-          <path d="M0 0L14 0M2 3L10 23M12 3L5 23M3 10L11 10" transform="translate(1 1)" {...stroke("#225AA5")} />
-        </Svg>
-      );
-    case "dumpling":
-      return (
-        <Svg vb="0 0 27 20.864" w={size * 1.3}>
-          <path d="M7 4.815L9 8.815M14 2.815L15 8.815M0 14.815C2 2.815 6 -1.519 12 1.815C17.333 -2.852 21.667 1.481 25 14.815C16.333 20.148 8 20.148 0 14.815Z" transform="translate(1 1.049)" {...stroke("#225AA5")} />
-        </Svg>
-      );
-    case "mug":
-      return (
-        <Svg vb="0 0 27.065 21" w={size * 1.29}>
-          <path d="M18 3C26.667 3 27.333 6 20 12L18 12M0 0L18 0L17 19L2 19L0 0Z" transform="translate(1 1)" {...stroke("#225AA5")} />
-        </Svg>
-      );
-    case "monitor":
-      return (
-        <Svg vb="0 0 26 24" w={size * 1.08}>
-          <path d="M0 0L24 0L24 17L0 17L0 0Z" transform="translate(1 1)" fill="#CFDEFF" />
-          <path d="M12 17L12 22M5 22L19 22M0 0L24 0L24 17L0 17L0 0Z" transform="translate(1 1)" {...stroke("#205AAA")} />
-        </Svg>
-      );
-    case "leaf":
-      return (
-        <Svg vb="0 0 25.04 23.333" w={size}>
-          <path d="M0.04 21L16.04 8M0.04 21C-0.627 9 7.04 2 23.04 0C21.04 16 13.373 23 0.04 21Z" {...stroke("#225AA5")} />
-        </Svg>
-      );
-    case "cat":
-      return (
-        <Svg vb="0 0 23 25.893" w={(size * 23) / 25.893}>
-          <path d="M5 12L7 12M14 12L16 12M0 7L0 0L7 5L16 5L21 0L21 15C17.667 23.667 12 26 4 22L0 15L0 7Z" {...stroke("#225AA5")} />
-        </Svg>
-      );
-    case "stamp":
-      return (
-        <Svg vb="0 0 21 25" w={(size * 21) / 25}>
-          <path d="M3 17L7 11C3.667 3.667 4.667 0 10 0C14.667 0 15.667 3.667 13 11L16 17M0 23L19 23L19 17L0 17L0 23Z" {...stroke("#225AA5")} />
-        </Svg>
-      );
-    case "printer":
-      return (
-        <Svg vb="0 0 26 27" w={(size * 26) / 27}>
-          <path d="M5 8L5 0L20 0L20 8M4 20L0 20L0 8L24 8L24 20L21 20M5 15L20 15L20 25L5 25L5 15Z" {...stroke("#225AA5")} />
-        </Svg>
-      );
-    case "file":
-      return (
-        <Svg vb="0 0 21 27" w={(size * 21) / 27}>
-          <path d="M12 0L12 8L19 8M5 13L14 13M5 18L14 18M0 0L12 0L19 7L19 25L0 25L0 0Z" {...stroke("#225AA5")} />
-        </Svg>
-      );
-    case "patch":
-      return (
-        <Svg vb="0 0 24 27" w={(size * 24) / 27}>
-          <path
-            d="M0 6L7 6L7 3C7 1 8.333 0 11 0C13.667 0 15 1 15 3L15 6L22 6L22 13L19 13C16.333 13 15 14 15 16C15 18 16.333 19 19 19L22 19L22 25L0 25L0 18L3 18C5.667 18 7 17 7 15C7 13 5.667 12 3 12L0 12L0 6Z"
-            {...stroke("#725084")}
-          />
-        </Svg>
-      );
-    case "testprod":
-      return (
-        <Svg vb="0 0 24 26" w={(size * 24) / 26}>
-          <path d="M0 8L22 8M0 16L22 16M5 4L6 4M5 12L6 12M5 20L6 20M0 0L22 0L22 24L0 24L0 0Z" {...stroke("#286444")} />
-        </Svg>
-      );
-    case "emptyact":
-      return (
-        <Svg vb="0 0 20 26" w={(size * 20) / 26}>
-          <path d="M0 0L18 0L18 24L0 24L0 0ZM4 6L14 6L14 13L4 13L4 6Z" {...stroke("#83543C")} />
-        </Svg>
-      );
-  }
 }
 
 /** Bold green tick of the captcha tile. */

@@ -54,6 +54,9 @@ export type GamePhase =
   | "lobby"
   | "intro"
   | "route"
+  /** «Что сделал Муляж» on the phones before a round (5.5 s; «К правилам» shows the rules early) */
+  | "brief"
+  /** «Ожидание старта»: the rules and the common 10-second countdown */
   | "rules"
   | "round"
   | "outcome"
@@ -135,7 +138,7 @@ export interface GameState {
   paused: boolean;
   currentRound: RoundId | null;
   roundMeta: RoundMeta | null;
-  /** Players in Муляж's trap this round (2 when 4+ are alive, else 1) */
+  /** Players in Муляж's trap this round (2 when 4+ are alive, else 1); picked when the route board opens */
   trappedIds: string[];
   /** Everyone alive plays; this is how far they are. */
   playerStatuses: Record<string, RoundStatus>;
@@ -143,7 +146,7 @@ export interface GameState {
   roundTimes: Record<string, number>;
   timerLeft: number;
   timerTotal: number;
-  /** Changes every round; phones derive their puzzle variant from it (captcha set №) */
+  /** Changes every round: the instance of the mini-game (a phone mounts its task by it, a result is tagged with it) */
   puzzleSeed: number;
   introStep: number;
   players: PlayerState[];

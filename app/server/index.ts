@@ -27,6 +27,8 @@ const PORT = Number(process.env.PORT || 3000);
 const INTRO_STEP_MS = [3600, 3400, 3600, 3200, 3400, 3400, 6000];
 /** Everything below auto-advances, so the show never stalls if the host steps away. */
 const ROUTE_MS = 8000;
+/** «Что сделал Муляж» on the phones (the mockup switches it to the rules after 5.5 seconds). */
+const BRIEF_SEC = 5.5;
 const RULES_SEC = 10;
 const OUTCOME_MS = 16000;
 const RESULTS_MS = 30000;
@@ -229,15 +231,20 @@ function nextIntroStep() {
   schedule("intro", () => nextIntroStep(), INTRO_STEP_MS[state.introStep]);
 }
 
-/** «Четыре ловушки до актов» — the route board before a round. */
+/**
+ * «Четыре ловушки до актов» — the route board before a round. The trap is set here already, so the TV
+ * names its participants while the phones get the briefing and the rules.
+ */
 function startRoute(roundId: RoundId) {
   cancel();
+  const trapped = pickTrapped(getAlivePlayers());
+  for (const p of trapped) p.stats.trapped += 1;
   Object.assign(state, {
     phase: "route",
     paused: false,
     currentRound: roundId,
     roundMeta: null,
-    trappedIds: [],
+    trappedIds: trapped.map((p) => p.playerId),
     playerStatuses: {},
     roundTimes: {},
     timerLeft: 0,
@@ -246,10 +253,20 @@ function startRoute(roundId: RoundId) {
   } as Partial<GameState>);
   broadcastState();
   schedule("route", () => {
-    if (state.phase === "route" && state.currentRound === roundId) startRules(roundId);
+    if (state.phase === "route" && state.currentRound === roundId) startBrief(roundId);
   }, ROUTE_MS);
 }
 
+/** «Что сделал Муляж»: the server holds the moment the rules (and with them the countdown) begin, whoever joined late. */
+function startBrief(roundId: RoundId) {
+  cancel();
+  state.phase = "brief";
+  state.roundMeta = ROUNDS[roundId];
+  startClock(BRIEF_SEC);
+  broadcastState();
+}
+
+/** «Ожидание старта»: the rules and the common ten-second countdown; neither counts as playing time. */
 function startRules(roundId: RoundId) {
   cancel();
   state.phase = "rules";
@@ -277,12 +294,12 @@ function startRound(roundId: RoundId) {
   cancel();
   const meta = ROUNDS[roundId];
   const alive = getAlivePlayers();
-  const trapped = pickTrapped(alive);
+  // The trap was set when the route board opened; a round started without it gets one here.
+  const trapped = state.trappedIds.length > 0 ? playersOf(state.trappedIds) : pickTrapped(alive);
   state.phase = "round";
   state.currentRound = roundId;
   state.roundMeta = meta;
   state.trappedIds = trapped.map((p) => p.playerId);
-  for (const p of trapped) p.stats.trapped += 1;
   state.playerStatuses = {};
   state.roundTimes = {};
   for (const p of alive) state.playerStatuses[p.playerId] = "playing";
@@ -305,9 +322,13 @@ function startRound(roundId: RoundId) {
 }
 
 function tick() {
-  if (state.phase !== "round" && state.phase !== "rules") return;
+  if (state.phase !== "round" && state.phase !== "rules" && state.phase !== "brief") return;
   const elapsed = elapsedSec();
   if (elapsed >= state.timerTotal) {
+    if (state.phase === "brief" && state.currentRound) {
+      startRules(state.currentRound);
+      return;
+    }
     if (state.phase === "rules" && state.currentRound) {
       startRound(state.currentRound);
       return;
@@ -783,12 +804,16 @@ io.on("connection", (socket) => {
     startIntro();
   });
 
-  /** «Дальше»: the next beat of whatever is on screen. */
+  /** «Дальше»: the next beat of whatever is on screen (each of the two phone screens before a round is one beat). */
   socket.on("host:nextStep", () => {
     if (state.phase === "intro") {
       nextIntroStep();
     } else if (state.phase === "route" && state.currentRound) {
+      startBrief(state.currentRound);
+    } else if (state.phase === "brief" && state.currentRound) {
       startRules(state.currentRound);
+    } else if (state.phase === "rules" && state.currentRound) {
+      startRound(state.currentRound);
     } else if (state.phase === "outcome") {
       showResults();
     } else if (state.phase === "results") {

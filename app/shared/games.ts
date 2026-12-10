@@ -1,9 +1,81 @@
 /**
- * Content of the four phone mini-games, as drawn in the FigCraft mockup
- * (pages `03 Атака приглашений` … `06 Перехват замечаний`).
+ * Content of the four phone mini-games and of the two screens before each of them, as drawn in
+ * the FigCraft mockup (sheet `12  Муляж вмешивается · Раунды 1–4`, round 4 — page `11`).
+ * Game copy is written with «е» instead of «ё».
  */
+import type { RoundId } from "./types.js";
+
+/** Mr. Mulyazh interferes once in rounds 1 and 3: the player has this long to react. */
+export const REACTION_MS = 2600;
+
+// ---- Before every round: «Что сделал Муляж», then «Ожидание старта» ------------------------------
+
+export interface RoundBrief {
+  /** «Муляж завалил команду созвонами» */
+  title: string;
+  skippy: string;
+  /** Cut-out: /assets/rounds for rounds 1-3, the run of /assets/chase for round 4 */
+  art: string;
+  /** Tint of the illustration panel, of «К правилам» and of the countdown */
+  tint: string;
+  line: string;
+  /** Ink of the band («Перед стартом»), of the numbered steps and of the countdown */
+  ink: string;
+  /** «Ожидание старта» */
+  rulesTitle: string;
+  rulesSub: string;
+  steps: [string, string, string];
+}
+
+export const ROUNDS_BRIEF: Record<RoundId, RoundBrief> = {
+  1: {
+    title: "Муляж завалил команду созвонами",
+    skippy: "Приглашения перекрыли задачу в Jira. Пока команда закрывает окна, Муляж готовит еще звонок.",
+    art: "/assets/rounds/mulyazh-bell.webp",
+    tint: "#DCEFFA",
+    line: "#8AC3E9",
+    ink: "#1E4C83",
+    rulesTitle: "Завал созвонов",
+    rulesSub: "Закрой задачу в Jira",
+    steps: ["Закрой верхнее приглашение синим крестиком.", "Заглуши звонок Муляжа, пока он не позвал всех на встречу.", "В Jira выбери «Готово» и подтверди."]
+  },
+  2: {
+    title: "Муляж сломал вход\u00a0в\u00a0систему",
+    skippy: "Система больше не пускает команду. Пройди капчу, чтобы вернуть доступ к ФГИС ТП.",
+    art: "/assets/rounds/mulyazh-sticker.webp",
+    tint: "#D6EEDD",
+    line: "#8FCF9F",
+    ink: "#1F6B4A",
+    rulesTitle: "Капча ФГИС ТП",
+    rulesSub: "Выбери два предмета из шести",
+    steps: ["По подсказке найди предметы, на которых держится прод ФГИС ТП.", "Если Муляж заклеит заказчиков, тапни по наклейке с усами.", "Нажми «Проверить два ответа»."]
+  },
+  3: {
+    title: "Муляж отключил серверы",
+    skippy: "Прод не запускается. Муляж перегнул кабели и вернулся с кусачками, чтобы сорвать подключение.",
+    art: "/assets/rounds/mulyazh-cutters.webp",
+    tint: "#DFE3F8",
+    line: "#A9B4E8",
+    ink: "#3B4A8C",
+    rulesTitle: "Подключи серверы",
+    rulesSub: "Верни прод в работу",
+    steps: ["По схеме тапни по кабелю, затем по нужному порту.", "Муляж тянется к кабелю API. Защелкни порт A1, чтобы спасти его.", "Подай питание и запусти прод."]
+  },
+  4: {
+    title: "Муляж уносит замечания",
+    skippy: "Муляж схватил папку и бежит к лотку заказчиков. Если успеет добежать, замечания уйдут через систему.",
+    art: "/assets/chase/mulyazh-run.webp",
+    tint: "#D6EEDD",
+    line: "#8FCF9F",
+    ink: "#1F6B4A",
+    rulesTitle: "Перехват замечаний",
+    rulesSub: "Останови Муляжа до отправки",
+    steps: ["Тапни по Муляжу, пока он не добежал до лотка.", "После каждого попадания Муляж бежит быстрее.", "Перехвати все три замечания."]
+  }
+};
 
 // ---- Round 1: close the calls piled on top of the Jira task ----------------------------------
+
 export type InviteTone = "blue" | "yellow" | "pink" | "purple" | "cream";
 
 export interface Invite {
@@ -13,106 +85,66 @@ export interface Invite {
   tone: InviteTone;
 }
 
-export const JIRA_TASK = "Загрузить подписанные акты";
+export const JIRA_TASK_KEY = "FGISTP-1762";
+export const JIRA_TASK_TITLE = "Подтвердить, что невоспроизводимый дефект все еще не воспроизводится";
 
-/** The four windows the round starts with; the last one lies on top. */
+/** The two windows the round starts with; the last one lies on top. */
 export const JIRA_INVITES: Invite[] = [
-  { id: "daily", title: "Срочный дейлик", sub: "Повестка: нужен ли дейлик", tone: "blue" },
-  { id: "question", title: "Быстрый вопрос", sub: "Уложимся в два часа", tone: "yellow" },
   { id: "sync", title: "Вечный синк", sub: "Повторяется: всегда", tone: "pink" },
-  { id: "check", title: "Проверка календаря", sub: "Организатор: Муляж", tone: "purple" }
+  { id: "meeting", title: "Срочная встреча", sub: "Организатор: Муляж", tone: "cream" }
 ];
 
-/** Spam that can drop on top of the stack while the player is clearing it. */
-export const JIRA_SPAM: (Invite & { hint: string })[] = [
-  { id: "moved", title: "Синк перенесли", sub: "Перенос с 18:59 на 19:00", tone: "pink", hint: "Муляж перенес синк. Он снова сверху." },
-  { id: "urgent", title: "Срочно после синка", sub: "Подключиться все-таки нужно", tone: "yellow", hint: "Новое окно снова перекрыло задачу." },
-  { id: "meta", title: "Дейлик про дейлик", sub: "В повестке еще один дейлик", tone: "blue", hint: "Еще один дейлик. Закрывай верхнее окно." },
-  { id: "last", title: "Последний созвон", sub: "Последний. Наверное.", tone: "cream", hint: "Поймай последнее новое приглашение." }
+/** What drops on the task when Mr. Mulyazh's bell is missed: the task is free again once they are closed. */
+export const JIRA_AMBUSH: Invite[] = [
+  { id: "daily", title: "Срочный дейлик", sub: "Повестка: нужен ли дейлик", tone: "blue" },
+  { id: "question", title: "Быстрый вопрос", sub: "Уложимся в два часа", tone: "yellow" }
 ];
-
-/** How many spam windows one round drops on the stack. */
-export const JIRA_SPAM_COUNT = 2;
 
 export const JIRA_HINTS = {
-  start: "Синий крестик закрывает верхнее окно.",
-  left3: "Новых приглашений больше нет.",
-  left2: "Задача уже видна. Осталось два окна.",
+  start: "Жми синий крестик на верхнем окне.",
   left1: "Закрой последнее приглашение.",
+  bell: "Муляж зовет всех на встречу! Заглуши звонок.",
+  muted: "Звонок заглушен! Тихо, закрывай задачу.",
+  missed: "Муляж дозвонался! Еще два приглашения. Закрой верхнее.",
   menu: "Открой список статусов.",
   pick: "Переведи задачу в «Готово».",
   wrongStatus: "«На проверке» оставляет задачу открытой.",
   confirm: "Подтверди закрытие задачи."
 };
 
-// ---- Round 2: the 3×4 captcha -----------------------------------------------------------------
-export type CaptchaIcon = "crutch" | "dumpling" | "mug" | "monitor" | "leaf" | "cat" | "stamp" | "printer" | "file" | "patch" | "testprod" | "emptyact";
+// ---- Round 2: the 3×2 captcha -----------------------------------------------------------------
 
 export interface CaptchaTile {
   id: string;
   label: string;
-  icon: CaptchaIcon;
+  /** Illustrated sticker of /assets/ui or /assets/rounds */
+  src: string;
 }
 
+/** The riddle asks for two of these six; the mockup's order (top row first). */
 export const CAPTCHA_TILES: CaptchaTile[] = [
-  { id: "crutch", label: "Костыль", icon: "crutch" },
-  { id: "pelmeni", label: "Пельмень", icon: "dumpling" },
-  { id: "cup", label: "Чашка Макса", icon: "mug" },
-  { id: "bsod", label: "Синий экран", icon: "monitor" },
-  { id: "plantain", label: "Подорожник", icon: "leaf" },
-  { id: "cat", label: "Кот в худи", icon: "cat" },
-  { id: "stamp", label: "Красная печать", icon: "stamp" },
-  { id: "printer", label: "Принтер", icon: "printer" },
-  { id: "docx", label: "финал_2.docx", icon: "file" },
-  { id: "patch", label: "Патч", icon: "patch" },
-  { id: "testprod", label: "Тестовый прод", icon: "testprod" },
-  { id: "emptyact", label: "Пустой акт", icon: "emptyact" }
+  { id: "crutch", label: "Костыль", src: "/assets/ui/crutch.webp" },
+  { id: "handbook", label: "Рук-во пользователя", src: "/assets/rounds/handbook.webp" },
+  { id: "log", label: "ЖОЭ", src: "/assets/rounds/operations-log.webp" },
+  { id: "clients", label: "Заказчики", src: "/assets/rounds/clients.webp" },
+  { id: "plantain", label: "Подорожник", src: "/assets/ui/leaf.webp" },
+  { id: "cat", label: "Кот в худи", src: "/assets/ui/cat.webp" }
 ];
 
-/** Seven riddles: three clues each, and the three tiles that answer them. `order` shuffles the grid. */
-export const CAPTCHA_SETS: { riddle: string; answer: string[]; order: string[] }[] = [
-  {
-    riddle: "Найди подпорку, лекарство и знак заверения.",
-    answer: ["crutch", "plantain", "stamp"],
-    order: ["crutch", "pelmeni", "cup", "bsod", "plantain", "cat", "stamp", "printer", "docx", "patch", "testprod", "emptyact"]
-  },
-  {
-    riddle: "Найди обед разработчика, чашку тимлида и пушистого коллегу.",
-    answer: ["pelmeni", "cup", "cat"],
-    order: ["docx", "pelmeni", "stamp", "cat", "printer", "cup", "crutch", "emptyact", "testprod", "bsod", "patch", "plantain"]
-  },
-  {
-    riddle: "Найди то, что падает в пятницу, то, что это чинит, и файл без финала.",
-    answer: ["bsod", "patch", "docx"],
-    order: ["plantain", "bsod", "printer", "docx", "cat", "patch", "cup", "testprod", "pelmeni", "stamp", "emptyact", "crutch"]
-  },
-  {
-    riddle: "Найди машину для замечаний, полигон перед продом и документ без подписи.",
-    answer: ["printer", "testprod", "emptyact"],
-    order: ["testprod", "cup", "emptyact", "stamp", "printer", "crutch", "docx", "pelmeni", "cat", "plantain", "bsod", "patch"]
-  },
-  {
-    riddle: "Найди лекарство от прода, подпорку для него и место, где он не падает.",
-    answer: ["plantain", "crutch", "testprod"],
-    order: ["cat", "plantain", "stamp", "crutch", "docx", "testprod", "pelmeni", "bsod", "printer", "patch", "cup", "emptyact"]
-  },
-  {
-    riddle: "Найди печать бюрократа, обед на 18:59 и то, что зависло навсегда.",
-    answer: ["stamp", "pelmeni", "bsod"],
-    order: ["printer", "bsod", "cup", "patch", "pelmeni", "emptyact", "stamp", "crutch", "testprod", "plantain", "docx", "cat"]
-  },
-  {
-    riddle: "Найди пушистого ревьюера, последнюю версию документа и его принтер.",
-    answer: ["cat", "docx", "printer"],
-    order: ["emptyact", "cat", "crutch", "cup", "docx", "stamp", "printer", "plantain", "pelmeni", "patch", "bsod", "testprod"]
-  }
-];
+/** The two cards the riddle asks for, in any order. Never named in the rules or the hints before the check. */
+export const CAPTCHA_ANSWER: readonly string[] = ["crutch", "plantain"];
+/** The card Mr. Mulyazh covers with the mustache sticker once two cards are chosen. */
+export const CAPTCHA_STICKER_CARD = "clients";
 
 export const CAPTCHA_HINTS = {
-  start: "По одной вещи на каждую подсказку.",
-  picked: "Можно снять выбор повторным нажатием.",
-  full: "Проверь три ответа — лишний предмет сбросит выбор.",
-  wrong: "Прочти все три подсказки перед выбором."
+  start: "Выбери два предмета по подсказке над сеткой.",
+  one: "Один предмет выбран. Найди второй по подсказке.",
+  full: "Уже два предмета. Снять выбор — тап по выбранной карточке.",
+  both: "Оба предмета выбраны. Жми «Проверить два ответа».",
+  sticker: "Муляж заклеил заказчиков. Тапни по наклейке с усами!",
+  ready: "Наклейка снята. Оба ответа на месте — проверяй!",
+  wrong: "Не та пара. Прочти подсказку и выбери заново.",
+  passed: "Костыль и подорожник. Проверка пройдена!"
 };
 
 // ---- Round 3: the patch panel ----------------------------------------------------------------
@@ -133,4 +165,33 @@ export const PATCH_CABLES: Cable[] = [
 
 export const PATCH_PORTS = ["A1", "Z9", "B3", "C2", "R7", "K4"];
 
+/** Mr. Mulyazh comes with the cutters the moment this cable is plugged in. */
+export const CUTTERS_CABLE = "api";
+/** The port whose latch saves that cable (the yellow button sits in the slot of the spare port under it). */
+export const CUTTERS_PORT = "A1";
+
+export const PATCH_HINTS = {
+  first: "Подключи «БД» к порту C2.",
+  /** «Подключи «Кэш» к порту K4.» */
+  next: (label: string, port: string) => `Подключи «${label}» к порту ${port}.`,
+  took: (label: string) => `Найди порт для «${label}» по схеме.`,
+  /** «Порт защищен! Подключи «Кэш» к порту K4.» */
+  latched: (next: string) => `Порт защищен! ${next}`,
+  cutters: "Муляж занес кусачки! Защелкни порт A1.",
+  cut: "Муляж перекусил кабель API! Верни провод API в A1.",
+  wrong: "Не тот порт. Сверь код по схеме.",
+  all: "Все пары подключены. Подай питание.",
+  power: "Питание есть. Запускай прод!",
+  launched: "Серверы снова на связи!"
+};
+
+/** Three intercepted remarks win the round. */
 export const CHASE_TARGET = 3;
+
+/** Skippy line for each leg (0, 1, 2 remarks intercepted), for the last metres of a leg and for the two endings. */
+export const CHASE_HINTS = {
+  legs: ["Нажимай на бегущего Муляжа, чтобы он выронил замечание.", "Есть! Одно замечание у нас. Следи за следующим рывком.", "Муляж ускорился. Успей нажать еще раз!"],
+  danger: "Он почти у лотка. Нажми на Муляжа!",
+  all: "Все три замечания у команды. Заказчикам ничего не ушло.",
+  delivered: "Муляж добежал до лотка. Замечания ушли заказчикам."
+};
