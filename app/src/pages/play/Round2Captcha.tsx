@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { GameState } from "../../../shared/types";
-import { CAPTCHA_ANSWER, CAPTCHA_HINTS, CAPTCHA_STICKER_CARD, CAPTCHA_TILES } from "../../../shared/games";
+import { CAPTCHA_ANSWER, CAPTCHA_CLUE, CAPTCHA_HINTS, CAPTCHA_STICKER_CARD, CAPTCHA_TILES } from "../../../shared/games";
 import { sfxClick, sfxFail, sfxPop, sfxSuccess } from "../../lib/sfx";
 import { CheckIcon } from "../../components/icons";
 import { SkippyHint } from "./PhoneUi";
@@ -108,7 +108,10 @@ export default function Round2Captcha({ onWin }: { state: GameState; onWin: () =
   return (
     <>
       <h1 className="p-title-md rt">Капча ФГИС ТП</h1>
-      <p className="p-sub-md">На чем держится прод ФГИС ТП?</p>
+      <p className="p-sub-md">
+        На чем держится прод ФГИС ТП?<br />
+        <strong>{CAPTCHA_CLUE}</strong>
+      </p>
 
       <div className={`cap-count${error ? " cap-count-error" : ""}`} key={error ? "err" : `n${picked.length}`} aria-live="polite">
         <span className="anim-rise" style={{ display: "block" }}>
