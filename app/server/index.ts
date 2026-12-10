@@ -90,6 +90,18 @@ const io = new Server(server, {
   maxHttpBufferSize: 16 * 1024
 });
 
+// Render probes this directly, without reading from the static filesystem.
+app.get("/api/health", (_req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.json({
+    ok: true,
+    commit: process.env.RENDER_GIT_COMMIT ?? null,
+    phase: state.phase,
+    round: state.currentRound,
+    players: state.players.length
+  });
+});
+
 // Serve built client in production mode
 const distDir = path.resolve(__dirname, "../dist");
 app.use(express.static(distDir));
@@ -614,11 +626,6 @@ app.get("/api/qr", async (req, res) => {
   } catch {
     res.status(500).json({ error: "QR generation failed" });
   }
-});
-
-app.get("/api/health", (_req, res) => {
-  res.setHeader("Cache-Control", "no-store");
-  res.json({ ok: true, phase: state.phase, round: state.currentRound, players: state.players.length });
 });
 
 // Socket.IO handlers
