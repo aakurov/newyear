@@ -148,8 +148,8 @@ export default function HostScreen() {
   useEffect(() => setSfxMuted(muted), [muted]);
   const music = useRef<HTMLAudioElement>(null);
   const [musicBlocked, setMusicBlocked] = useState(false);
-  const lobbyMusic = !phase || phase === "lobby" || phase === "intro" || phase === "route" || phase === "brief";
-  const musicEnabled = Boolean(phase) && (lobbyMusic || phase === "round") && !muted;
+  const lobbyMusic = !phase || phase === "lobby" || phase === "route" || phase === "brief";
+  const musicEnabled = Boolean(phase) && (lobbyMusic || phase === "intro" || phase === "round") && !muted;
   const musicSource = lobbyMusic ? "/assets/audio/lobby.mp3" : "/assets/audio/competition.mp3";
   const startMusic = useCallback(() => {
     const audio = music.current;
