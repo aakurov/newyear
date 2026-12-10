@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { GameState } from "../../../shared/types";
-import { CAPTCHA_ANSWER, CAPTCHA_CLUE, CAPTCHA_HINTS, CAPTCHA_STICKER_CARD, CAPTCHA_TILES } from "../../../shared/games";
+import { CAPTCHA_CLUE, CAPTCHA_HINTS, CAPTCHA_STICKER_CARD, CAPTCHA_TILES, CAPTCHA_VALID_PAIRS } from "../../../shared/games";
 import { sfxClick, sfxFail, sfxPop, sfxSuccess } from "../../lib/sfx";
 import { CheckIcon } from "../../components/icons";
 import { SkippyHint } from "./PhoneUi";
@@ -86,7 +86,7 @@ export default function Round2Captcha({ onWin }: { state: GameState; onWin: () =
   const check = () => {
     const current = pickedNow.current;
     if (passed || sticker || current.length !== 2) return;
-    if (CAPTCHA_ANSWER.every((a) => current.includes(a))) {
+    if (CAPTCHA_VALID_PAIRS.some((pair) => pair.every((id) => current.includes(id)))) {
       sfxSuccess();
       setPassed(true);
       setHint(CAPTCHA_HINTS.passed);

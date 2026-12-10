@@ -131,8 +131,12 @@ export const CAPTCHA_TILES: CaptchaTile[] = [
   { id: "cat", label: "Кот в худи", src: "/assets/ui/cat.webp" }
 ];
 
-/** The two cards the riddle asks for, in any order. Never named in the rules or the hints before the check. */
-export const CAPTCHA_ANSWER: readonly string[] = ["crutch", "plantain"];
+/** The riddle points to the first pair. The two other pairs are an unadvertised easter egg. */
+export const CAPTCHA_VALID_PAIRS = [
+  ["crutch", "plantain"],
+  ["crutch", "cat"],
+  ["plantain", "cat"]
+] as const;
 /** The card Mr. Mulyazh covers with the mustache sticker once two cards are chosen. */
 export const CAPTCHA_STICKER_CARD = "plantain";
 
@@ -146,7 +150,7 @@ export const CAPTCHA_HINTS = {
   sticker: "Муляж спрятал карточку! Тапни по усам, чтобы снять наклейку.",
   ready: "Наклейка снята. Оба ответа на месте — проверяй!",
   wrong: "Не та пара. Прочти подсказку и выбери заново.",
-  passed: "Костыль и подорожник. Проверка пройдена!"
+  passed: "Проверка пройдена. Доступ восстановлен!"
 };
 
 // ---- Round 3: the patch panel ----------------------------------------------------------------
