@@ -133,12 +133,4 @@ export const PATCH_CABLES: Cable[] = [
 
 export const PATCH_PORTS = ["A1", "Z9", "B3", "C2", "R7", "K4"];
 
-// ---- Round 4: intercept the remarks ----------------------------------------------------------
-/** Yellow sheets on their way to the customer — tap them before the tray. */
-export const SHEETS_OUTGOING = ["Пустое поле", "Нет подписей", "Нет схемы", "Нет приложений", "Уточнить название", "Сверить цифры", "Забыли подпись"];
-/** Grey internal copies — leave them alone. */
-export const SHEETS_INTERNAL = ["Копия для команды", "Черновик отдела"];
-/** Yellow sheets the player has to catch before the timer runs out. */
-export const SHEETS_TARGET = 6;
-/** Two yellow sheets travel at a time: three batches of two. */
-export const SHEETS_BATCH = 2;
+export const CHASE_TARGET = 3;

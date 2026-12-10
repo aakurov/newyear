@@ -482,10 +482,6 @@ img {
 .is-paused .anim-hop {
   animation-play-state: paused;
 }
-/* the tray flash of round 4 runs on the game clock: a pause freezes it too */
-.is-paused .sheet-tray-hot {
-  animation-play-state: paused;
-}
 
 /* ---------- Host remote: shared controls (drawer on the TV and the /control page) ---------- */
 .ctl {
@@ -1656,9 +1652,6 @@ img {
   font-size: 18px;
   letter-spacing: -0.2px;
 }
-.cap-count-sheet {
-  margin-top: 28.8px;
-}
 /* the first block of a round sits closer to the role pill than to the header */
 .rt {
   margin-top: 13.2px;
@@ -1944,171 +1937,6 @@ img {
   color: #fff;
 }
 
-/* round 4: intercept the sheets */
-.cap-count-sheet {
-  background: #f7ecd8;
-  border-color: #decbaa;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding-right: 13px;
-}
-.cap-count-sheet em {
-  font-style: normal;
-  font-size: 15px;
-  font-weight: 800;
-  color: #466174;
-}
-.sheet-field {
-  position: relative;
-  margin: 11.7px 22px 0;
-  height: 353.56px;
-  border-radius: 20px;
-  border: 2px solid #263a51;
-  background: linear-gradient(180deg, #e2efe5 0%, #d4e6da 100%);
-  box-shadow: 0 4px 0 rgba(38, 58, 81, 0.16);
-  overflow: hidden;
-}
-.sheet-lane {
-  position: absolute;
-  top: 9.02px;
-  width: 161px;
-  height: 272px;
-  border-radius: 15px;
-  border: 1.5px solid #aac7b4;
-  background: repeating-linear-gradient(
-    180deg,
-    #f3faee 0px,
-    #f3faee 24px,
-    #e8f3e3 24px,
-    #e8f3e3 48px
-  );
-}
-.sheet-lane::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 8.1px;
-  bottom: 22px;
-  border-left: 2.5px dashed #8cb29c;
-}
-/* each sheet sits in the middle of its lane: the lane's left + 3 px, set inline */
-.sheet {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 155px;
-  height: 64px;
-  border-radius: 12px;
-  border: 2px solid #8c5316;
-  background: linear-gradient(180deg, #ffeb8a 0%, #ffd459 100%);
-  box-shadow: 0 3px 0 rgba(140, 83, 22, 0.35);
-  padding: 6px 4px 0;
-  font: inherit;
-  color: #233c53;
-  text-align: center;
-  cursor: pointer;
-  z-index: 2;
-  will-change: transform;
-  touch-action: manipulation;
-}
-.sheet-alert-ico {
-  position: absolute;
-  right: -7px;
-  top: -8px;
-  width: 26px;
-  height: 26px;
-  object-fit: contain;
-  pointer-events: none;
-  filter: drop-shadow(0 1px 2px rgba(30, 54, 80, 0.25));
-}
-.sheet b {
-  display: block;
-  font-size: 15px;
-  font-weight: 800;
-  line-height: 18px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.sheet i {
-  display: inline-block;
-  margin-top: 5.2px;
-  padding: 0 4px;
-  border-radius: 6px;
-  background: #a64732;
-  color: #fff8dd;
-  font-style: normal;
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 20.74px;
-  white-space: nowrap;
-}
-.sheet-grey {
-  width: 154px;
-  height: 58.63px;
-  border-color: #becbd4;
-  background: #dce7ee;
-  opacity: 0.78;
-  padding-top: 7px;
-}
-.sheet-grey b {
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 17px;
-  color: #466174;
-}
-.sheet-grey i {
-  margin-top: 3.6px;
-  padding: 0;
-  background: none;
-  color: #466174;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 15px;
-}
-.sheet-caught {
-  animation: catchPop 260ms var(--ease-out) both;
-  pointer-events: none;
-}
-.sheet-frozen {
-  animation-play-state: paused;
-}
-.sheet-tray {
-  position: absolute;
-  left: 50%;
-  bottom: 9px;
-  transform: translateX(-50%);
-  width: 256px;
-  height: 54px;
-  border-radius: 15px;
-  border: 2px solid #8c5e2a;
-  background: linear-gradient(180deg, #faeed7 0%, #edd9b4 100%);
-  box-shadow: 0 3px 0 rgba(140, 94, 42, 0.3);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  color: #7c352f;
-  font-size: 17px;
-  font-weight: 800;
-  white-space: nowrap;
-  z-index: 1;
-}
-.sheet-tray-ico {
-  width: 44px;
-  height: 44px;
-  object-fit: contain;
-  margin-top: -2px;
-}
-.sheet-tray-hot {
-  /* «Лоток мигает»: four red flashes right after a sheet got through */
-  animation: trayBlink 380ms linear 4;
-}
-.sheet-lock .sheet {
-  pointer-events: none;
-}
-
 /* short phones (iPhone SE and the like): the same screens with a little less air */
 /* ---------- Compact rhythm ----------
    Phones that show less than the full 844 pt canvas of the mockups: Safari with its bars
@@ -2276,9 +2104,6 @@ img {
   .cap-count-error {
     font-size: 16px;
   }
-  .cap-count-sheet {
-    margin-top: 8px;
-  }
   .cap-grid {
     margin-top: 8px;
     gap: 6px;
@@ -2341,20 +2166,7 @@ img {
     margin-top: 8px;
   }
 
-  /* round 4: shorter lanes */
-  .sheet-field {
-    height: 284px;
-    margin-top: 8px;
-    border-radius: 15px;
-  }
-  .sheet-lane {
-    height: 218px;
-  }
-  .sheet-tray {
-    height: 46px;
-    bottom: 7px;
-    font-size: 15px;
-  }
+
 }
 
 /* Stagger helpers: 40–60ms steps so groups never enter all at once */

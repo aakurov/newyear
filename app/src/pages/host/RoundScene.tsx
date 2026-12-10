@@ -270,7 +270,7 @@ export default function RoundScene({ state }: { state: GameState }) {
       )}
 
       {/* the villain and his name plate */}
-      <Figure id="mulyazh" pose={L.mulyazh.pose} live={!state.paused} cx={L.mulyazh.cx} top={L.mulyazh.top} h={L.mulyazh.h} className="anim-pop" alt="Мистер Муляж" />
+      {round === 4 ? <Fit src="/assets/chase/mulyazh-run.webp" x={891} y={181} w={344} h={359} /> : <Figure id="mulyazh" pose={L.mulyazh.pose} live={!state.paused} cx={L.mulyazh.cx} top={L.mulyazh.top} h={L.mulyazh.h} className="anim-pop" alt="Мистер Муляж" />}
       <Panel x={L.caption.x} y={L.caption.y} w={L.caption.w} h={L.caption.h} r={16} bg="#FFD76C" border={L.caption.border} className="anim-rise">
         <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", fontSize: 22, fontWeight: 800, color: INK.tv }}>Мистер Муляж</div>
       </Panel>

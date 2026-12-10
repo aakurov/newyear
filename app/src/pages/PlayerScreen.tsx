@@ -32,8 +32,8 @@ const RESCUE: Record<RoundId, string> = { 1: "закрой ФГИС-42", 2: "п�
  * The task is closed once per round. If the phone had no signal at that moment, the result is
  * sent again when the socket is back — nobody loses a solved task to the restaurant Wi-Fi.
  */
-function useWin(state: GameState | null, playerId: string, connected: boolean) {
-  const sent = useRef<{ seed: number; at: number } | null>(null);
+function useRoundResult(state: GameState | null, playerId: string, connected: boolean) {
+  const sent = useRef<{ seed: number; result: "success" | "fail" } | null>(null);
   const seed = state?.puzzleSeed ?? 0;
   const phase = state?.phase;
   const playing = state?.playerStatuses?.[playerId] === "playing";
@@ -43,25 +43,24 @@ function useWin(state: GameState | null, playerId: string, connected: boolean) {
     if (sent.current && sent.current.seed !== seed) sent.current = null;
   }, [seed]);
 
-  const win = useCallback(() => {
+  const win = useCallback((result: "success" | "fail" = "success") => {
     if (sent.current) return;
-    sent.current = { seed, at: Date.now() };
-    socket.emit("round:resolve", { result: "success" });
+    sent.current = { seed, result };
+    socket.emit("round:resolve", sent.current);
   }, [seed]);
 
   useEffect(() => {
     if (!connected || !sent.current || phase !== "round" || !playing) return;
     // Still «playing» on the server after a reconnect or a pause: the result is sent again.
-    if (Date.now() - sent.current.at < 700) return;
-    sent.current.at = Date.now();
-    socket.emit("round:resolve", { result: "success" });
-  }, [connected, phase, playing, paused]);
+    if (sent.current.seed !== seed) return;
+    socket.emit("round:resolve", sent.current);
+  }, [connected, phase, playing, paused, seed]);
 
   return win;
 }
 
 /** The round on a phone: header with the countdown, the player's role, and the mini-game. */
-function RoundScreen({ state, me, playerId, win }: { state: GameState; me: PlayerState; playerId: string; win: () => void }) {
+function RoundScreen({ state, me, playerId, win }: { state: GameState; me: PlayerState; playerId: string; win: (result?: "success" | "fail") => void }) {
   const round = (state.currentRound ?? 1) as RoundId;
   const trapped = state.trappedIds.includes(playerId);
   const colleagues = joinNames(
@@ -81,12 +80,12 @@ function RoundScreen({ state, me, playerId, win }: { state: GameState; me: Playe
             <p className="p-sub" style={{ marginTop: 1.4, padding: "0 21px", fontSize: 17, lineHeight: "20px", color: "#38596E" }}>
               Убери созвоны и нажми «Готово».
             </p>
-            <Round1Jira state={state} onWin={win} />
+            <Round1Jira state={state} onWin={() => win()} />
           </>
         )}
-        {round === 2 && <Round2Captcha state={state} onWin={win} />}
-        {round === 3 && <Round3Patch state={state} onWin={win} />}
-        {round === 4 && <Round4Intercept state={state} paused={state.paused} onWin={win} />}
+        {round === 2 && <Round2Captcha state={state} onWin={() => win()} />}
+        {round === 3 && <Round3Patch state={state} onWin={() => win()} />}
+        {round === 4 && <Round4Intercept state={state} onResolve={win} />}
       </div>
     </>
   );
@@ -176,7 +175,7 @@ export default function PlayerScreen() {
     });
   }, [playerId]);
 
-  const win = useWin(state, playerId, connected);
+  const win = useRoundResult(state, playerId, connected);
   const roundStatus = me ? state?.playerStatuses?.[playerId] ?? null : null;
 
   let screen: ReactNode;
@@ -188,6 +187,7 @@ export default function PlayerScreen() {
   else if (phase === "round") {
     if (!me.alive) screen = <EliminatedScreen state={state} me={me} />;
     else if (roundStatus === "playing") screen = <RoundScreen key={state.puzzleSeed} state={state} me={me} playerId={playerId} win={win} />;
+    else if (roundStatus === "failed") screen = <FailScreen state={state} me={me} />;
     else screen = <DoneScreen state={state} me={me} waiting />;
   } else if (phase === "outcome" || phase === "results") {
     const row = state.lastOutcome?.rows.find((r) => r.playerId === playerId);

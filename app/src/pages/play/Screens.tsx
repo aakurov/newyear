@@ -158,7 +158,7 @@ export function FollowTvScreen({ state }: { state: GameState }) {
 /* ---- After the task ------------------------------------------------------------------------------- */
 
 const WIN_TITLE: Record<number, string> = { 1: "Задача закрыта!", 2: "Капча пройдена", 3: "Прод запущен", 4: "Замечания пойманы" };
-const MISS_SUB: Record<number, string> = { 1: "Задача осталась в работе", 2: "Проверка осталась незавершенной", 3: "Серверы остались отключены", 4: "Остались замечания в пути" };
+const MISS_SUB: Record<number, string> = { 1: "Задача осталась в работе", 2: "Проверка осталась незавершенной", 3: "Серверы остались отключены", 4: "Замечания дошли до заказчиков" };
 const OUT_TITLE: Record<number, string> = { 1: "Вечный созвон", 2: "Ты — нейросеть", 3: "Улетел в бэкап", 4: "Инструктаж ИБ" };
 
 /** The task is closed: own time, points and place; the common table is on the TV. */
@@ -199,7 +199,7 @@ export function FailScreen({ state, me }: { state: GameState; me: PlayerState })
     <>
       <PhoneHead bg={HEADS.fail.bg} title={`Раунд ${round} из 4`} titleStyle={{ fontSize: 18, fontWeight: 800, color: "#8B453F" }} />
       <div className="p-body">
-        <h1 className="p-title p-center anim-rise">Время вышло</h1>
+        <h1 className="p-title p-center anim-rise">{round === 4 ? "Муляж добежал" : "Время вышло"}</h1>
         <p className="p-sub p-center" style={{ fontSize: 19, fontWeight: 700, color: "#8B453F" }}>
           {MISS_SUB[round]}
         </p>

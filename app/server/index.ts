@@ -333,9 +333,13 @@ function finishPlayer(player: PlayerState) {
   player.stats.finishes += 1;
   player.stats.totalSec = Math.round((player.stats.totalSec + sec) * 10) / 10;
   if (!firstDone) firstDone = { playerId: player.playerId, sec };
-  const everyoneDone = Object.values(state.playerStatuses).every((s) => s === "done");
-  if (everyoneDone) resolveRound("success");
-  else broadcastState();
+  settlePlayers();
+}
+
+function settlePlayers() {
+  const statuses = Object.values(state.playerStatuses);
+  if (statuses.includes("playing")) broadcastState();
+  else resolveRound(statuses.includes("failed") ? "fail" : "success");
 }
 
 function eliminate(player: PlayerState, roundId: RoundId, reason: string) {
@@ -563,6 +567,9 @@ function resetGame(keepPlayers = true) {
 function forceResolve(result: RoundOutcomeType) {
   if (state.phase !== "round" || !state.currentRound) return;
   if (result === "success") {
+    for (const pid of Object.keys(state.playerStatuses)) {
+      if (state.playerStatuses[pid] === "failed") state.playerStatuses[pid] = "playing";
+    }
     for (const p of playersOf(Object.keys(state.playerStatuses))) {
       if (state.playerStatuses[p.playerId] === "playing") finishPlayer(p);
     }
@@ -697,9 +704,15 @@ io.on("connection", (socket) => {
   // A player closed the task on their phone; the team wins only when EVERYONE finishes.
   // It counts during a pause too: the timer is frozen, so nobody gains an edge — and a task
   // closed while the host talks must not be lost (the phone shows «Готово» the moment it is sent).
-  socket.on("round:resolve", (payload: { result: string }) => {
+  socket.on("round:resolve", (payload: { result: string; seed?: number }) => {
     const pid = socketToPlayer.get(socket.id);
     if (state.phase !== "round" || !pid || state.playerStatuses[pid] !== "playing") return;
+    if (payload?.seed !== undefined && payload.seed !== state.puzzleSeed) return;
+    if (payload?.result === "fail" && state.currentRound === 4 && payload.seed === state.puzzleSeed) {
+      state.playerStatuses[pid] = "failed";
+      settlePlayers();
+      return;
+    }
     if (payload?.result !== "success") return;
     const player = getPlayer(pid);
     if (player) finishPlayer(player);
