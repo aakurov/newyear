@@ -129,6 +129,9 @@ export default function AwardsScene({ state, onRestart }: { state: GameState; on
           <Txt x={30} y={18} size={29} color={INK.board}>
             Номинации
           </Txt>
+          <Txt x={30} y={51} size={15} weight={700} color={INK.sub}>
+            По одной награде на игрока
+          </Txt>
           {awards.map((a, i) => (
             <div key={a.title} className="anim-pop" style={{ position: "absolute", left: 26, top: 74 + 91 * i, width: 636, height: 76, borderRadius: 15, background: "#FFFCED", border: "1.5px solid #EBDAB2", animationDelay: `${260 + 110 * i}ms` }}>
               {a.winnerCharacterId ? (
@@ -136,11 +139,14 @@ export default function AwardsScene({ state, onRestart }: { state: GameState; on
               ) : (
                 <Panel x={10} y={9} w={58} h={58} r={22} bg="#DFEEE9" />
               )}
-              <Txt x={84} y={9} size={25} color="#253C51">
+              <Txt x={84} y={7} size={22} color="#253C51">
                 {a.title}
               </Txt>
-              <Txt x={85} y={43} size={18} weight={700} color="#5C604F">
+              <Txt x={85} y={33} size={17} weight={700} color="#5C604F">
                 {a.winnerName}
+              </Txt>
+              <Txt x={85} y={54} w={534} size={15} weight={700} color={INK.sub}>
+                {a.criterion}
               </Txt>
             </div>
           ))}

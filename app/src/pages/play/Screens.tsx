@@ -289,17 +289,22 @@ export function EliminatedScreen({ state, me }: { state: GameState; me: PlayerSt
 
 /** Someone opened /play without taking a seat while the game runs: they cheer from the hall. */
 export function SpectatorScreen({ state }: { state: GameState }) {
+  const finished = state.phase === "finale" || state.phase === "awards";
   return (
     <>
       <PhoneHead bg={HEADS.lobby.bg} line={HEADS.lobby.line} dot={HEADS.lobby.dot} title="Охота за актами" right="Зритель" rightStyle={{ color: "#933E43" }} />
       <div className="p-body">
-        <h1 className="p-title anim-rise">Ты зритель</h1>
-        <p className="p-sub">Игра уже идет — болей за команду и подсказывай залу.</p>
-        <WatchLine state={state} />
-        <p className="p-sub" style={{ marginTop: 40, fontSize: 23, fontWeight: 800, lineHeight: "28px", color: "#263A51" }}>
-          Отправь реплику на ТВ
-        </p>
-        <ShoutBoard />
+        <h1 className="p-title anim-rise">{finished ? "Партия завершилась" : "Ты зритель"}</h1>
+        <p className="p-sub">{finished ? "Когда ведущий откроет лобби, здесь можно будет выбрать персонажа." : "Игра уже идет — болей за команду и подсказывай залу."}</p>
+        {!finished && (
+          <>
+            <WatchLine state={state} />
+            <p className="p-sub" style={{ marginTop: 40, fontSize: 23, fontWeight: 800, lineHeight: "28px", color: "#263A51" }}>
+              Отправь реплику на ТВ
+            </p>
+            <ShoutBoard />
+          </>
+        )}
       </div>
     </>
   );
@@ -322,6 +327,7 @@ export function NominationScreen({ state, me }: { state: GameState; me: PlayerSt
         <div className="anim-pop" style={{ marginTop: 14, padding: "0 22px", textAlign: "center", fontSize: size, fontWeight: 800, lineHeight: `${size + 7}px`, color, whiteSpace: "nowrap" }}>
           {title}
         </div>
+        {award && <p className="p-sub p-center" style={{ marginTop: 6 }}>{award.criterion}</p>}
         <div className="anim-rise" style={{ marginTop: 6.2, padding: "0 22px", textAlign: "center", fontSize: 22, fontWeight: 700, lineHeight: "26px", color: "#263A51" }}>
           {me.name}
           <span style={{ display: "block", marginTop: 4, fontSize: 17, fontWeight: 700, color: "#415C71" }}>{me.score} очков за игру</span>

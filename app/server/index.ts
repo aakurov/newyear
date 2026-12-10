@@ -511,13 +511,7 @@ function advanceAfterResults() {
   else startRoute((current + 1) as RoundId);
 }
 
-/**
- * «Акты вернулись!» — the survivors take the acts back from Муляж.
- *
- * The board of the mockup always shows four nominations, so every title has a second criterion
- * for the nights when the obvious winner is missing (nobody eliminated, nobody shouted): each
- * one goes to a colleague who has no title yet.
- */
+/** «Акты вернулись!» — the survivors take the acts back from Муляж. Each player can earn one nomination. */
 function finishGame() {
   cancel();
   const survivors = [...getAlivePlayers()].sort(
@@ -525,27 +519,23 @@ function finishGame() {
   );
   const awards: AwardItem[] = [];
   const taken = new Set<string>();
-  const award = (title: string, pick: PlayerState[] | undefined, fallback: PlayerState[] = []) => {
-    const winner = pick?.find((p) => !taken.has(p.playerId)) ?? fallback.find((p) => !taken.has(p.playerId));
-    if (!winner) return;
+  const award = (title: string, pick: PlayerState[], criterion: (p: PlayerState) => string) => {
+    const winner = pick.find((p) => !taken.has(p.playerId));
+    if (!winner) return false;
     taken.add(winner.playerId);
-    awards.push({ title, winnerName: winner.name, winnerCharacterId: winner.characterId });
+    awards.push({ title, criterion: criterion(winner), winnerName: winner.name, winnerCharacterId: winner.characterId });
+    return true;
   };
-  const byStat = (key: "finishes" | "lastFinishes" | "shoutsCount" | "trapped" | "totalSec", list: PlayerState[] = state.players) =>
-    [...list].sort((a, b) => b.stats[key] - a.stats[key] || b.score - a.score);
-  const rich = [...state.players].sort((a, b) => b.score - a.score);
-  award("Повелитель костылей", [...survivors].sort((a, b) => b.score - a.score), rich);
-  award(
-    "Официально робот",
-    [...state.players]
-      .filter((p) => !p.alive && p.eliminatedInRound !== null)
-      .sort((a, b) => (a.eliminatedInRound ?? 99) - (b.eliminatedInRound ?? 99)),
-    // nobody was banned: the colleague who fell into the traps most often
-    byStat("trapped", rich.filter((p) => p.stats.trapped > 0))
-  );
-  // nobody shouted from the couch: the survivor who got here on the team's coat-tails
-  award("Диванный тимлид", byStat("shoutsCount", state.players.filter((p) => p.stats.shoutsCount > 0)), [...survivors].sort((a, b) => a.score - b.score));
-  award("Дедлайн в пятницу", byStat("lastFinishes", state.players.filter((p) => p.stats.lastFinishes > 0)), byStat("totalSec"));
+  const byStat = (key: "lastFinishes" | "shoutsCount" | "trapped") =>
+    state.players.filter((p) => p.stats[key] > 0).sort((a, b) => b.stats[key] - a.stats[key] || b.score - a.score);
+  const ranked = survivors.length ? survivors : [...state.players].sort((a, b) => b.score - a.score);
+  award("Лидер по очкам", ranked, (p) => `Больше всех очков ${survivors.length ? "среди финалистов" : "в команде"} · ${p.score}`);
+  const banned = state.players.filter((p) => p.eliminatedInRound === 2).sort((a, b) => b.score - a.score);
+  if (!award("Официально робот", banned, () => "Выбыл из игры на капче во втором раунде")) {
+    award("Магнит для ловушек", byStat("trapped"), (p) => `Попадания в ловушку · ${p.stats.trapped}`);
+  }
+  award("Диванный тимлид", byStat("shoutsCount"), (p) => `Подсказки, отправленные на ТВ · ${p.stats.shoutsCount}`);
+  award("Дедлайн в пятницу", byStat("lastFinishes"), (p) => `Последние финиши среди успевших · ${p.stats.lastFinishes}`);
 
   state.finale = { survivors, awards, teamScore: state.players.reduce((sum, p) => sum + p.score, 0) };
   state.phase = "finale";

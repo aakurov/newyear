@@ -122,6 +122,7 @@ export interface OutcomeInfo {
 
 export interface AwardItem {
   title: string;
+  criterion: string;
   winnerName: string;
   winnerCharacterId: CharacterId | null;
 }
