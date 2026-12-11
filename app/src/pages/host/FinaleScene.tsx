@@ -37,7 +37,7 @@ export default function FinaleScene({ state, onNext }: { state: GameState; onNex
 
       <Panel x={40} y={628} w={1200} h={64} r={24} bg="#FFF9EA" border="#DFCB9F" className="anim-rise">
         <Txt x={27} y={15} size={26} color={INK.scene}>
-          Победители получают приз. Номинации — всей команде.
+          Лучшие — на Доске почёта. Номинации — всей команде.
         </Txt>
       </Panel>
       <Btn x={1010} y={635} w={201} h={50} r={16} bg="#FFD568" border="#E7B755" bw={1} size={17} onClick={onNext} className="anim-pop" style={{ animationDelay: "240ms" }}>
